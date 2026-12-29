@@ -32,7 +32,7 @@ for required in \
   solution/alt_impl/apply_alt_impl.sh solution/alt_impl/alt_impl.patch \
   audit/verify_all.sh audit/scan_licenses.sh audit/apply_patch.go \
   audit/controls/hardcoded_first_page.patch \
-  audit/controls/idempotency_bypass.patch \
+  audit/controls/idempotency_shortcut.patch \
   audit/controls/legacy_dropped.patch; do
   if [ -f "$required" ]; then
     echo "OK present $required"
@@ -141,7 +141,7 @@ run_variant alt "$SCRATCH/alt" pass "$SCRATCH/alt_impl_result.txt"
 
 echo "== negative controls must fail =="
 : > "$SCRATCH/negative_controls.txt"
-for control in hardcoded_first_page idempotency_bypass legacy_dropped; do
+for control in hardcoded_first_page idempotency_shortcut legacy_dropped; do
   rm -rf "$SCRATCH/control"
   cp -r "$SCRATCH/ref" "$SCRATCH/control"
   if ! go run "$ROOT/audit/apply_patch.go" "$SCRATCH/control" "$ROOT/audit/controls/$control.patch" 2>/dev/null \

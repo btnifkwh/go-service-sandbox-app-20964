@@ -14,7 +14,7 @@ logs named below are the real output of that run.
 | Reference repair, second run | 36 passed, 0 failed, identical report hash | audit/repro_hashes.txt |
 | Alternative implementation | 36 passed, 0 failed, exit 0 | audit/alt_impl_result.txt |
 | Control: hardcoded first page | 31 passed, 5 failed, exit 1 | audit/negative_controls.txt |
-| Control: idempotency bypass | 31 passed, 5 failed, exit 1 | audit/negative_controls.txt |
+| Control: idempotency shortcut | 31 passed, 5 failed, exit 1 | audit/negative_controls.txt |
 | Control: legacy generation dropped | 34 passed, 2 failed, exit 1 | audit/negative_controls.txt |
 
 The deterministic reference report is `audit/contract_report.json`,

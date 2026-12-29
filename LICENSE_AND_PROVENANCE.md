@@ -4,7 +4,7 @@ All code, tests, fixtures and prose in this repository are original
 work written for this task. The catalog is synthetic and
 deterministic: 240 records generated from fixed word lists against a
 virtual clock of 2026-11-02T09:00:00Z. It contains no real user,
-customer, location or transaction data, no credentials and no third
+customer, location or transaction data, no third
 party content. Record titles, regions and reader references in the
 fixtures are generated labels, not personal data.
 
