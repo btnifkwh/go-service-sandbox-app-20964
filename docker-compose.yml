@@ -1,0 +1,29 @@
+# Offline container path with clean teardown:
+#   docker compose build
+#   docker compose run --rm verify
+#   docker compose down -v --remove-orphans
+# The verify service runs with no network. The app service serves the
+# initial workspace on port 8080 for manual exploration.
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    image: go-service-sandbox-app:1.0.0
+    ports:
+      - "8080:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 2.0
+    mem_limit: 4g
+  verify:
+    build:
+      context: .
+      target: verify
+    image: go-service-sandbox-app-verify:1.0.0
+    network_mode: none
+    cpus: 2.0
+    mem_limit: 4g
