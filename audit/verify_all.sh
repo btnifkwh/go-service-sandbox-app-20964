@@ -30,7 +30,7 @@ for required in \
   verifier/test_regression.go verifier/test_interaction.go \
   solution/solve.sh solution/reference.patch solution/alt_impl.patch \
   solution/alt_impl/apply_alt_impl.sh solution/alt_impl/alt_impl.patch \
-  audit/verify_all.sh audit/scan_licenses.sh \
+  audit/verify_all.sh audit/scan_licenses.sh audit/apply_patch.go \
   audit/controls/hardcoded_first_page.patch \
   audit/controls/idempotency_bypass.patch \
   audit/controls/legacy_dropped.patch; do
@@ -144,7 +144,8 @@ echo "== negative controls must fail =="
 for control in hardcoded_first_page idempotency_bypass legacy_dropped; do
   rm -rf "$SCRATCH/control"
   cp -r "$SCRATCH/ref" "$SCRATCH/control"
-  if ! (cd "$SCRATCH/control" && git apply "$ROOT/audit/controls/$control.patch"); then
+  if ! go run "$ROOT/audit/apply_patch.go" "$SCRATCH/control" "$ROOT/audit/controls/$control.patch" 2>/dev/null \
+      && ! (cd "$SCRATCH/control" && git apply "$ROOT/audit/controls/$control.patch"); then
     echo "FAIL control $control patch does not apply"
     fail=1
     continue

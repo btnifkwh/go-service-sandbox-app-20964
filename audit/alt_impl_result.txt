@@ -33,7 +33,7 @@ PASS interaction/mobile_flow_defaults page1=10 image_width=480 page2=10 overlap=
 PASS interaction/native_etag_and_retry_flow revalidate=304 saves=201/200 same_bookmark=true
 PASS interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=1 stored=1
 PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
-interaction p95 latency measured 334µs over 120 requests
+interaction p95 latency measured 345µs over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=alt passed=36 failed=0 total=36
-report written to /tmp/tmp.X2qqH7Jday/report-alt.json
+report written to /tmp/tmp.4CtA5a5wy8/report-alt.json

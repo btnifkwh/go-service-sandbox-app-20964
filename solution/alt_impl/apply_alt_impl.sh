@@ -12,7 +12,9 @@ case "$TARGET" in
   *) TARGET="$PWD/$TARGET" ;;
 esac
 cd "$TARGET"
-if git apply --check "$ROOT/solution/alt_impl/alt_impl.patch" 2>/dev/null; then
+if command -v go >/dev/null 2>&1 && go run "$ROOT/audit/apply_patch.go" "$TARGET" "$ROOT/solution/alt_impl/alt_impl.patch" 2>/dev/null; then
+  :
+elif git apply --check "$ROOT/solution/alt_impl/alt_impl.patch" 2>/dev/null; then
   git apply "$ROOT/solution/alt_impl/alt_impl.patch"
 elif patch -p1 --dry-run < "$ROOT/solution/alt_impl/alt_impl.patch" >/dev/null 2>&1; then
   patch -p1 < "$ROOT/solution/alt_impl/alt_impl.patch"
