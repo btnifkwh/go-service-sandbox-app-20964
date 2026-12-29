@@ -1,0 +1,39 @@
+PASS functional/health_ok status=200 entries=240
+PASS functional/desktop_default_page status=200 items=20 first=e-0001 cursor=true
+PASS functional/pagination_sweep_unique_240 pages=12 unique_ids=240 first=e-0001 last=e-0240
+PASS functional/pagination_insert_stability created=e-0241 originals_once=240 duplicated_ids=0
+PASS functional/timestamps_utc_rfc3339 sample=2026-11-02T09:01:00Z
+PASS functional/image_negotiation_widths 300->320 480->480 481->640 2000->1600
+PASS functional/image_defaults_by_client desktop=1280 mobile=480 native=960
+PASS functional/mobile_default_page_size items=10
+PASS functional/unknown_client_defaults_mobile status=200 items=10 image_width=480
+PASS functional/idempotent_replay_same_bookmark statuses=201/200/200 bookmark=b-0001 stored=1
+PASS functional/idempotency_conflict_409 status=409 code=idempotency_conflict stored=1
+PASS functional/legacy_v1_fields items=3 first_keys_checked=true
+PASS functional/legacy_aliases items=5 alias_img_320=true
+PASS functional/error_envelope_bad_cursor status=400 code=invalid_cursor trace_echoed=true
+PASS functional/trace_id_on_success trace_present=true
+PASS functional/not_found_envelope status=404 code=not_found
+PASS functional/detail_etag_revalidation etag_present=true revalidate_status=304 legacy_tag_differs=true
+PASS functional/create_entry_roundtrip status=201 id=e-0242 sorts_first=true
+PASS regression/limit_clamped_to_50 items=50
+PASS regression/invalid_limit_400 limit=0:400/invalid_limit limit=-3:400/invalid_limit limit=abc:400/invalid_limit
+PASS regression/invalid_image_width_400 img_w=0:400/invalid_image_width img_w=-1:400/invalid_image_width img_w=wide:400/invalid_image_width
+PASS regression/missing_idempotency_key_400 status=400 code=missing_idempotency_key
+PASS regression/bookmark_missing_entry_404 status=404 code=not_found
+PASS regression/concurrent_same_key_single_bookmark racers=12 created_responses=1 stored=1
+PASS regression/method_not_allowed_envelope status=405 code=method_not_allowed
+PASS regression/content_type_json content_type=application/json; charset=utf-8
+PASS regression/cursor_tamper_400_not_500 status=400 code=invalid_cursor
+PASS regression/bookmark_validation_400 status=400 code=validation_failed
+PASS regression/create_entry_validation_400 status=400 code=validation_failed
+PASS regression/unknown_route_404_envelope status=404 code=not_found
+PASS interaction/desktop_flow detail=200 save=201 stored=1
+PASS interaction/mobile_flow_defaults page1=10 image_width=480 page2=10 overlap=false
+PASS interaction/native_etag_and_retry_flow revalidate=304 saves=201/200 same_bookmark=true
+PASS interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=1 stored=1
+PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
+interaction p95 latency measured 410µs over 120 requests
+PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
+verifier label=oracle passed=36 failed=0 total=36
+report written to /tmp/tmp.X2qqH7Jday/report-oracle.json

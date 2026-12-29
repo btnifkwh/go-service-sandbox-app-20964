@@ -1,0 +1,224 @@
+{
+  "label": "oracle",
+  "total": 36,
+  "passed": 36,
+  "failed": 0,
+  "checks": [
+    {
+      "suite": "functional",
+      "name": "health_ok",
+      "pass": true,
+      "detail": "status=200 entries=240"
+    },
+    {
+      "suite": "functional",
+      "name": "desktop_default_page",
+      "pass": true,
+      "detail": "status=200 items=20 first=e-0001 cursor=true"
+    },
+    {
+      "suite": "functional",
+      "name": "pagination_sweep_unique_240",
+      "pass": true,
+      "detail": "pages=12 unique_ids=240 first=e-0001 last=e-0240"
+    },
+    {
+      "suite": "functional",
+      "name": "pagination_insert_stability",
+      "pass": true,
+      "detail": "created=e-0241 originals_once=240 duplicated_ids=0"
+    },
+    {
+      "suite": "functional",
+      "name": "timestamps_utc_rfc3339",
+      "pass": true,
+      "detail": "sample=2026-11-02T09:01:00Z"
+    },
+    {
+      "suite": "functional",
+      "name": "image_negotiation_widths",
+      "pass": true,
+      "detail": "300-\u003e320 480-\u003e480 481-\u003e640 2000-\u003e1600"
+    },
+    {
+      "suite": "functional",
+      "name": "image_defaults_by_client",
+      "pass": true,
+      "detail": "desktop=1280 mobile=480 native=960"
+    },
+    {
+      "suite": "functional",
+      "name": "mobile_default_page_size",
+      "pass": true,
+      "detail": "items=10"
+    },
+    {
+      "suite": "functional",
+      "name": "unknown_client_defaults_mobile",
+      "pass": true,
+      "detail": "status=200 items=10 image_width=480"
+    },
+    {
+      "suite": "functional",
+      "name": "idempotent_replay_same_bookmark",
+      "pass": true,
+      "detail": "statuses=201/200/200 bookmark=b-0001 stored=1"
+    },
+    {
+      "suite": "functional",
+      "name": "idempotency_conflict_409",
+      "pass": true,
+      "detail": "status=409 code=idempotency_conflict stored=1"
+    },
+    {
+      "suite": "functional",
+      "name": "legacy_v1_fields",
+      "pass": true,
+      "detail": "items=3 first_keys_checked=true"
+    },
+    {
+      "suite": "functional",
+      "name": "legacy_aliases",
+      "pass": true,
+      "detail": "items=5 alias_img_320=true"
+    },
+    {
+      "suite": "functional",
+      "name": "error_envelope_bad_cursor",
+      "pass": true,
+      "detail": "status=400 code=invalid_cursor trace_echoed=true"
+    },
+    {
+      "suite": "functional",
+      "name": "trace_id_on_success",
+      "pass": true,
+      "detail": "trace_present=true"
+    },
+    {
+      "suite": "functional",
+      "name": "not_found_envelope",
+      "pass": true,
+      "detail": "status=404 code=not_found"
+    },
+    {
+      "suite": "functional",
+      "name": "detail_etag_revalidation",
+      "pass": true,
+      "detail": "etag_present=true revalidate_status=304 legacy_tag_differs=true"
+    },
+    {
+      "suite": "functional",
+      "name": "create_entry_roundtrip",
+      "pass": true,
+      "detail": "status=201 id=e-0242 sorts_first=true"
+    },
+    {
+      "suite": "regression",
+      "name": "limit_clamped_to_50",
+      "pass": true,
+      "detail": "items=50"
+    },
+    {
+      "suite": "regression",
+      "name": "invalid_limit_400",
+      "pass": true,
+      "detail": "limit=0:400/invalid_limit limit=-3:400/invalid_limit limit=abc:400/invalid_limit"
+    },
+    {
+      "suite": "regression",
+      "name": "invalid_image_width_400",
+      "pass": true,
+      "detail": "img_w=0:400/invalid_image_width img_w=-1:400/invalid_image_width img_w=wide:400/invalid_image_width"
+    },
+    {
+      "suite": "regression",
+      "name": "missing_idempotency_key_400",
+      "pass": true,
+      "detail": "status=400 code=missing_idempotency_key"
+    },
+    {
+      "suite": "regression",
+      "name": "bookmark_missing_entry_404",
+      "pass": true,
+      "detail": "status=404 code=not_found"
+    },
+    {
+      "suite": "regression",
+      "name": "concurrent_same_key_single_bookmark",
+      "pass": true,
+      "detail": "racers=12 created_responses=1 stored=1"
+    },
+    {
+      "suite": "regression",
+      "name": "method_not_allowed_envelope",
+      "pass": true,
+      "detail": "status=405 code=method_not_allowed"
+    },
+    {
+      "suite": "regression",
+      "name": "content_type_json",
+      "pass": true,
+      "detail": "content_type=application/json; charset=utf-8"
+    },
+    {
+      "suite": "regression",
+      "name": "cursor_tamper_400_not_500",
+      "pass": true,
+      "detail": "status=400 code=invalid_cursor"
+    },
+    {
+      "suite": "regression",
+      "name": "bookmark_validation_400",
+      "pass": true,
+      "detail": "status=400 code=validation_failed"
+    },
+    {
+      "suite": "regression",
+      "name": "create_entry_validation_400",
+      "pass": true,
+      "detail": "status=400 code=validation_failed"
+    },
+    {
+      "suite": "regression",
+      "name": "unknown_route_404_envelope",
+      "pass": true,
+      "detail": "status=404 code=not_found"
+    },
+    {
+      "suite": "interaction",
+      "name": "desktop_flow",
+      "pass": true,
+      "detail": "detail=200 save=201 stored=1"
+    },
+    {
+      "suite": "interaction",
+      "name": "mobile_flow_defaults",
+      "pass": true,
+      "detail": "page1=10 image_width=480 page2=10 overlap=false"
+    },
+    {
+      "suite": "interaction",
+      "name": "native_etag_and_retry_flow",
+      "pass": true,
+      "detail": "revalidate=304 saves=201/200 same_bookmark=true"
+    },
+    {
+      "suite": "interaction",
+      "name": "weak_network_retry_sequence",
+      "pass": true,
+      "detail": "attempts=5 distinct_bookmarks=1 stored=1"
+    },
+    {
+      "suite": "interaction",
+      "name": "mixed_client_same_order",
+      "pass": true,
+      "detail": "desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001"
+    },
+    {
+      "suite": "interaction",
+      "name": "p95_latency_under_150ms",
+      "pass": true,
+      "detail": "requests=120 budget_ms=150"
+    }
+  ]
+}

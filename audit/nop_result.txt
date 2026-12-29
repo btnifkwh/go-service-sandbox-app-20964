@@ -1,0 +1,39 @@
+PASS functional/health_ok status=200 entries=240
+PASS functional/desktop_default_page status=200 items=20 first=e-0001 cursor=true
+PASS functional/pagination_sweep_unique_240 pages=12 unique_ids=240 first=e-0001 last=e-0240
+FAIL functional/pagination_insert_stability created=e-0241 originals_once=239 duplicated_ids=1
+FAIL functional/timestamps_utc_rfc3339 sample=2026-11-02T17:01:00+08:00
+FAIL functional/image_negotiation_widths 300->1600 480->1600 481->1600 2000->1600
+FAIL functional/image_defaults_by_client desktop=1600 mobile=1600 native=1600
+FAIL functional/mobile_default_page_size items=20
+FAIL functional/unknown_client_defaults_mobile status=200 items=20 image_width=1600
+FAIL functional/idempotent_replay_same_bookmark statuses=201/201/201 bookmark=b-0001 stored=3
+FAIL functional/idempotency_conflict_409 status=201 code= stored=4
+FAIL functional/legacy_v1_fields items=3 first_keys_checked=true
+FAIL functional/legacy_aliases items=20 alias_img_320=false
+FAIL functional/error_envelope_bad_cursor status=400 code= trace_echoed=false
+FAIL functional/trace_id_on_success trace_present=false
+FAIL functional/not_found_envelope status=404 code=
+FAIL functional/detail_etag_revalidation etag_present=false revalidate_status=200 legacy_tag_differs=false
+PASS functional/create_entry_roundtrip status=201 id=e-0242 sorts_first=true
+FAIL regression/limit_clamped_to_50 items=240
+FAIL regression/invalid_limit_400 limit=0:200/ limit=-3:200/ limit=abc:200/
+FAIL regression/invalid_image_width_400 img_w=0:200/ img_w=-1:200/ img_w=wide:200/
+FAIL regression/missing_idempotency_key_400 status=201 code=
+FAIL regression/bookmark_missing_entry_404 status=404 code=
+FAIL regression/concurrent_same_key_single_bookmark racers=12 created_responses=12 stored=12
+FAIL regression/method_not_allowed_envelope status=405 code=
+PASS regression/content_type_json content_type=application/json; charset=utf-8
+FAIL regression/cursor_tamper_400_not_500 status=400 code=
+FAIL regression/bookmark_validation_400 status=400 code=
+FAIL regression/create_entry_validation_400 status=400 code=
+FAIL regression/unknown_route_404_envelope status=404 code=
+PASS interaction/desktop_flow detail=200 save=201 stored=1
+FAIL interaction/mobile_flow_defaults page1=20 image_width=1600 page2=20 overlap=false
+FAIL interaction/native_etag_and_retry_flow revalidate=200 saves=201/201 same_bookmark=false
+FAIL interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=5 stored=5
+PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
+interaction p95 latency measured 641µs over 120 requests
+PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
+verifier label=nop passed=8 failed=28 total=36
+report written to /tmp/tmp.X2qqH7Jday/report-nop.json

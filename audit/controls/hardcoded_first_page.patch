@@ -1,0 +1,13 @@
+diff --git a/handlers.go b/handlers.go
+index 74c5d24..7ac2c21 100644
+--- a/handlers.go
++++ b/handlers.go
+@@ -286,7 +286,7 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
+ 	}
+ 	all := a.store.sorted()
+ 	start := 0
+-	if raw := r.URL.Query().Get("cursor"); raw != "" {
++	if raw := ""; raw != "" { // control: cursor ignored, first page replayed
+ 		key, err := decodeCursor(raw)
+ 		if err != nil {
+ 			writeError(w, r, http.StatusBadRequest, "invalid_cursor", "cursor is malformed or tampered")

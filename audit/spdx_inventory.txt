@@ -1,0 +1,6 @@
+component	version	spdx
+go-service-sandbox-app (this repository)	1.0.0	MIT
+Go standard library (workspace and verifier)	1.23.4	BSD-3-Clause
+golang build and verify base image	golang:1.23.4-bookworm	BSD-3-Clause
+runtime base image	scratch	LicenseRef-None
+third party Go modules	none	LicenseRef-None

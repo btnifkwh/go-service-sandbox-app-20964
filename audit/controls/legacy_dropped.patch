@@ -1,0 +1,13 @@
+diff --git a/handlers.go b/handlers.go
+index 74c5d24..96a9c4a 100644
+--- a/handlers.go
++++ b/handlers.go
+@@ -147,7 +147,7 @@ func profileOf(r *http.Request) clientProfile {
+ 	case "mobile":
+ 		profile = clientProfile{defaultLimit: 10, defaultWidth: 480}
+ 	}
+-	profile.legacy = strings.HasPrefix(strings.TrimSpace(r.Header.Get("X-Client-Version")), "1.")
++	profile.legacy = false // control: legacy generation dropped
+ 	return profile
+ }
+ 
