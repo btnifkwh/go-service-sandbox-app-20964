@@ -1,6 +1,6 @@
 // Command apply_patch applies a unified diff using only the Go
-// standard library, so verification never depends on git, patch or
-// python3 being present in the container image.
+// standard library, so verification needs only sh and the go
+// toolchain present in the container image.
 //
 // Usage: go run audit/apply_patch.go <target-dir> <patch-file>
 package main

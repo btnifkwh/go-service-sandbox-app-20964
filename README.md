@@ -23,11 +23,15 @@ docker compose run --rm verify
 docker compose down -v --remove-orphans
 ```
 
-The verify image uses `golang:1.23.4-bookworm`, the module depends
-on the Go standard library only, and the verify service runs with
-`network_mode: none`. The runtime image is the static workspace
-binary on an empty base, served by the `app` service on port 8080
-for manual exploration of the starting point:
+Every stage, including the final runtime and verify stages, uses
+`golang:1.22-alpine`, so `sh` and the `go` toolchain stay on `PATH`
+in the shipped image. The module depends on the Go standard
+library only, and the verify service runs with
+`network_mode: none`. The runtime image carries the static
+workspace binary plus the whole package, is served by the `app`
+service on port 8080 for manual exploration of the starting
+point, and can run `sh audit/verify_all.sh` offline in the same
+container:
 
 ```
 docker compose up app
@@ -37,10 +41,10 @@ curl -s -H "X-Client-Class: mobile" "localhost:8080/v1/entries"
 
 ## Local path without containers
 
-With Go 1.23 installed, the same pipeline runs directly:
+With Go 1.22 installed, the same pipeline runs directly:
 
 ```
-bash audit/verify_all.sh
+sh audit/verify_all.sh
 ```
 
 That script checks the package structure, verifies
@@ -56,10 +60,10 @@ local run, then regenerate the manifest before committing.
 To try a single variant by hand:
 
 ```
-bash verifier/run_verifier.sh workspace
+sh verifier/run_verifier.sh workspace
 cp -r workspace /tmp/entries-fixed
-bash solution/solve.sh /tmp/entries-fixed
-bash verifier/run_verifier.sh /tmp/entries-fixed
+sh solution/solve.sh /tmp/entries-fixed
+sh verifier/run_verifier.sh /tmp/entries-fixed
 ```
 
 `solution/solve.sh` applies `solution/reference.patch` to a workspace

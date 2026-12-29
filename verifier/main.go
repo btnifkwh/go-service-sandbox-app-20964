@@ -163,7 +163,7 @@ func buildWorkspace(workspace string) (string, error) {
 		return "", err
 	}
 	bin := filepath.Join(tmp, "entriesd")
-	cmd := exec.Command("go", "build", "-trimpath", "-o", bin, ".")
+	cmd := exec.Command("go", "build", "-buildvcs=false", "-trimpath", "-o", bin, ".")
 	cmd.Dir = workspace
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOPROXY=off", "CGO_ENABLED=0")
 	out, err := cmd.CombinedOutput()

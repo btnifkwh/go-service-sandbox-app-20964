@@ -3,7 +3,10 @@
 #   docker compose run --rm verify
 #   docker compose down -v --remove-orphans
 # The verify service runs with no network. The app service serves the
-# initial workspace on port 8080 for manual exploration.
+# initial workspace on port 8080 for manual exploration. Both stages
+# are golang:1.22-alpine with sh and go on PATH, so either container
+# can run sh audit/verify_all.sh offline; /tmp is a tmpfs for the
+# audit scratch directory and Go build cache.
 services:
   app:
     build:
@@ -13,6 +16,8 @@ services:
     ports:
       - "8080:8080"
     read_only: true
+    tmpfs:
+      - /tmp
     cap_drop:
       - ALL
     security_opt:
@@ -25,5 +30,7 @@ services:
       target: verify
     image: go-service-sandbox-app-verify:1.0.0
     network_mode: none
+    tmpfs:
+      - /tmp
     cpus: 2.0
     mem_limit: 4g

@@ -33,7 +33,7 @@ FAIL interaction/mobile_flow_defaults page1=20 image_width=1600 page2=20 overlap
 FAIL interaction/native_etag_and_retry_flow revalidate=200 saves=201/201 same_bookmark=false
 FAIL interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=5 stored=5
 PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
-interaction p95 latency measured 488µs over 120 requests
+interaction p95 latency measured 514µs over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=nop passed=8 failed=28 total=36
-report written to /tmp/tmp.4Po2HVvCxY/report-nop.json
+report written to /tmp/tmp.DTgDm3I2UB/report-nop.json

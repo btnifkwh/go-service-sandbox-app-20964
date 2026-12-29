@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Dependency and license scan. Both Go modules must stay standard
 # library only: any third party import, any require directive or any
 # unpinned base image fails the scan. Writes compliance_scan.txt and
@@ -43,7 +43,7 @@ while read -r image; do
       fail=1 ;;
   esac
 done <<EOF
-$(grep -E '^FROM ' Dockerfile | awk '{print $2}' | grep -v '^scratch$')
+$(grep -E '^FROM ' Dockerfile | awk '{print $2}')
 EOF
 
 if [ -f LICENSE ] && grep -q 'MIT License' LICENSE; then
@@ -63,9 +63,8 @@ fi
 cat > "$SCAN_OUT/spdx_inventory.txt" <<'EOF'
 component	version	spdx
 go-service-sandbox-app (this repository)	1.0.0	MIT
-Go standard library (workspace and verifier)	1.23.4	BSD-3-Clause
-golang build and verify base image	golang:1.23.4-bookworm	BSD-3-Clause
-runtime base image	scratch	LicenseRef-None
+Go standard library (workspace and verifier)	1.22	BSD-3-Clause
+golang build, runtime and verify base image	golang:1.22-alpine	BSD-3-Clause
 third party Go modules	none	LicenseRef-None
 EOF
 log "OK spdx inventory written (spdx_inventory.txt)"

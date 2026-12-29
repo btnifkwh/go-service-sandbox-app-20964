@@ -21,16 +21,16 @@ Both Go modules, `workspace/` and `verifier/`, use only the Go
 standard library. Their `go.mod` files declare no require
 directives, so the container build and the verification pipeline run
 offline after the pinned base image pull, and there is no supply
-chain surface beyond the toolchain itself. The runtime image is the
-static binary on an empty scratch base, so no operating system
-packages ship with the service.
+chain surface beyond the toolchain itself. Every container stage,
+including the final runtime and verify stages, is the pinned
+golang:1.22-alpine image, so sh and the go toolchain stay on PATH
+and the audit pipeline runs inside the shipped image offline.
 
 | Component | Pinned version | License | SPDX |
 | --- | --- | --- | --- |
 | This repository | 1.0.0 | MIT License | MIT |
-| Go standard library | 1.23.4 | BSD 3-Clause License | BSD-3-Clause |
-| Build and verify base image | golang:1.23.4-bookworm | BSD 3-Clause License | BSD-3-Clause |
-| Runtime base image | scratch | none | LicenseRef-None |
+| Go standard library | 1.22 | BSD 3-Clause License | BSD-3-Clause |
+| Build, runtime and verify base image | golang:1.22-alpine | BSD 3-Clause License | BSD-3-Clause |
 | Third party Go modules | none | none | LicenseRef-None |
 
 Every listed license is permissive. No copyleft licensed dependency

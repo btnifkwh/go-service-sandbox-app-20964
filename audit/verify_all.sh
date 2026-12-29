@@ -1,7 +1,7 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Full audit pipeline for go-service-sandbox-app.
 #
-#   bash audit/verify_all.sh
+#   sh audit/verify_all.sh
 #
 # Checks package structure, the checksum manifest and the license
 # scan, then exercises four variants in a scratch directory: the
@@ -63,7 +63,7 @@ else
 fi
 
 echo "== license scan =="
-if SCAN_OUT="$SCRATCH" bash audit/scan_licenses.sh; then
+if SCAN_OUT="$SCRATCH" sh audit/scan_licenses.sh; then
   echo "OK license scan"
 else
   echo "FAIL license scan"
@@ -71,7 +71,7 @@ else
 fi
 
 echo "== build verifier =="
-if (cd verifier && go build -trimpath -o "$SCRATCH/verifier" .); then
+if (cd verifier && go build -buildvcs=false -trimpath -o "$SCRATCH/verifier" .); then
   echo "OK verifier builds"
 else
   echo "FAIL verifier does not build"
@@ -105,7 +105,7 @@ run_variant nop "$ROOT/workspace" fail "$SCRATCH/nop_result.txt"
 
 echo "== reference repair must pass twice, identical reports =="
 cp -r workspace "$SCRATCH/ref"
-bash solution/solve.sh "$SCRATCH/ref" > "$SCRATCH/solve.log" 2>&1 || { echo "FAIL solve.sh"; cat "$SCRATCH/solve.log"; fail=1; }
+sh solution/solve.sh "$SCRATCH/ref" > "$SCRATCH/solve.log" 2>&1 || { echo "FAIL solve.sh"; cat "$SCRATCH/solve.log"; fail=1; }
 if (cd "$SCRATCH/ref" && go vet ./...); then
   echo "OK go vet reference workspace"
 else
@@ -130,7 +130,7 @@ fi
 
 echo "== alternative implementation must pass =="
 cp -r workspace "$SCRATCH/alt"
-bash solution/alt_impl/apply_alt_impl.sh "$SCRATCH/alt" > "$SCRATCH/alt_apply.log" 2>&1 || { echo "FAIL apply_alt_impl.sh"; cat "$SCRATCH/alt_apply.log"; fail=1; }
+sh solution/alt_impl/apply_alt_impl.sh "$SCRATCH/alt" > "$SCRATCH/alt_apply.log" 2>&1 || { echo "FAIL apply_alt_impl.sh"; cat "$SCRATCH/alt_apply.log"; fail=1; }
 if (cd "$SCRATCH/alt" && go vet ./...); then
   echo "OK go vet alternative workspace"
 else
@@ -144,8 +144,7 @@ echo "== negative controls must fail =="
 for control in hardcoded_first_page idempotency_shortcut legacy_dropped; do
   rm -rf "$SCRATCH/control"
   cp -r "$SCRATCH/ref" "$SCRATCH/control"
-  if ! go run "$ROOT/audit/apply_patch.go" "$SCRATCH/control" "$ROOT/audit/controls/$control.patch" 2>/dev/null \
-      && ! (cd "$SCRATCH/control" && git apply "$ROOT/audit/controls/$control.patch"); then
+  if ! go run "$ROOT/audit/apply_patch.go" "$SCRATCH/control" "$ROOT/audit/controls/$control.patch" 2>/dev/null; then
     echo "FAIL control $control patch does not apply"
     fail=1
     continue

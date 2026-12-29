@@ -1,6 +1,8 @@
 # Acceptance report
 
-Executed locally with Go 1.23.4 through `bash audit/verify_all.sh`.
+Executed locally through `sh audit/verify_all.sh` (POSIX sh plus
+the Go toolchain only; both modules declare go 1.22 and every
+container stage pins golang:1.22-alpine with sh and go on PATH).
 The pipeline builds the verifier once, then exercises each variant
 in a scratch directory over HTTP on an ephemeral loopback port. The
 logs named below are the real output of that run.
@@ -31,8 +33,8 @@ alternative implementation and the verifier are all present, and
 the structure step of audit/verify_all.sh fails if any part is
 removed.
 
-AC2, independent reproducible startup: pinned golang:1.23.4-bookworm
-images, standard library only, deterministic 240 record seed and
+AC2, independent reproducible startup: pinned golang:1.22-alpine
+images for the build, runtime and verify stages, standard library only, deterministic 240 record seed and
 virtual clock, network_mode none on the verify service, and two
 reference runs producing identical contract_report.json hashes.
 
@@ -54,8 +56,9 @@ copyleft dependencies, and audit/SHA256SUMS seals the package.
 
 ## Container note
 
-The Dockerfile builds the static workspace binary for the runtime
-image and carries the whole package in the verify image, whose
-command is the same audit/verify_all.sh pipeline. Both modules are
+The Dockerfile builds the static workspace binary, and both the
+runtime stage and the final verify stage use golang:1.22-alpine
+and carry the whole package, so sh audit/verify_all.sh runs in
+either image with sh and go on PATH and no network. Both modules are
 standard library only and every build step sets GOPROXY=off, so the
 build needs no network after the pinned base image pull.

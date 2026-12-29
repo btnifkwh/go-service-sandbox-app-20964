@@ -7,14 +7,14 @@ task_type: go-microservice-contract-repair
 instruction: instruction.md
 environment:
   workspace: workspace
-  runtime: go-1.23-standard-library-only
+  runtime: go-1.22-standard-library-only
   seeded_entries: 240
   virtual_clock_utc: "2026-11-02T09:00:00Z"
   container:
     dockerfile: Dockerfile
     compose: docker-compose.yml
     pinned_images:
-      - golang:1.23.4-bookworm
+      - golang:1.22-alpine
     resource_caps:
       cpus: 2
       memory_gb: 4

@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Build the workspace named by $1 (default: the shipped workspace),
 # start it on an ephemeral loopback port and run the functional,
 # regression and interaction suites against it over HTTP.

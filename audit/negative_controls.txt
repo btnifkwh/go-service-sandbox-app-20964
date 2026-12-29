@@ -34,10 +34,10 @@ FAIL interaction/mobile_flow_defaults page1=10 image_width=480 page2=10 overlap=
 PASS interaction/native_etag_and_retry_flow revalidate=304 saves=201/200 same_bookmark=true
 PASS interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=1 stored=1
 PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
-interaction p95 latency measured 528µs over 120 requests
+interaction p95 latency measured 699µs over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=control-hardcoded_first_page passed=31 failed=5 total=36
-report written to /tmp/tmp.4Po2HVvCxY/report-control-hardcoded_first_page.json
+report written to /tmp/tmp.DTgDm3I2UB/report-control-hardcoded_first_page.json
 
 control: idempotency_shortcut (audit/controls/idempotency_shortcut.patch on the reference repair)
 PASS functional/health_ok status=200 entries=240
@@ -75,10 +75,10 @@ PASS interaction/mobile_flow_defaults page1=10 image_width=480 page2=10 overlap=
 FAIL interaction/native_etag_and_retry_flow revalidate=304 saves=201/201 same_bookmark=false
 FAIL interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=5 stored=5
 PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
-interaction p95 latency measured 420µs over 120 requests
+interaction p95 latency measured 494µs over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=control-idempotency_shortcut passed=31 failed=5 total=36
-report written to /tmp/tmp.4Po2HVvCxY/report-control-idempotency_shortcut.json
+report written to /tmp/tmp.DTgDm3I2UB/report-control-idempotency_shortcut.json
 
 control: legacy_dropped (audit/controls/legacy_dropped.patch on the reference repair)
 PASS functional/health_ok status=200 entries=240
@@ -116,8 +116,8 @@ PASS interaction/mobile_flow_defaults page1=10 image_width=480 page2=10 overlap=
 PASS interaction/native_etag_and_retry_flow revalidate=304 saves=201/200 same_bookmark=true
 PASS interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=1 stored=1
 PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
-interaction p95 latency measured 551µs over 120 requests
+interaction p95 latency measured 416µs over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=control-legacy_dropped passed=34 failed=2 total=36
-report written to /tmp/tmp.4Po2HVvCxY/report-control-legacy_dropped.json
+report written to /tmp/tmp.DTgDm3I2UB/report-control-legacy_dropped.json
 

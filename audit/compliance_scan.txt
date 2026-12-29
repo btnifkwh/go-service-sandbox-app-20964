@@ -2,8 +2,9 @@ OK workspace/go.mod has no require directives
 OK verifier/go.mod has no require directives
 OK workspace dependency graph is standard library plus its own module
 OK verifier dependency graph is standard library plus its own module
-OK pinned base image golang:1.23.4-bookworm
-OK pinned base image golang:1.23.4-bookworm
+OK pinned base image golang:1.22-alpine
+OK pinned base image golang:1.22-alpine
+OK pinned base image golang:1.22-alpine
 OK LICENSE present (MIT)
 OK LICENSE_AND_PROVENANCE.md present
 OK spdx inventory written (spdx_inventory.txt)
