@@ -1,7 +1,7 @@
-diff --git a/render.go b/render.go
+diff --git a/workspace/render.go b/workspace/render.go
 index 28cb659..c22e03a 100644
---- a/render.go
-+++ b/render.go
+--- a/workspace/render.go
++++ b/workspace/render.go
 @@ -14,7 +14,7 @@ func formatStamp(t time.Time) string {
  // and none of the current field names.
  func renderEntry(entry Entry, profile clientProfile, requestedWidth int) map[string]any {

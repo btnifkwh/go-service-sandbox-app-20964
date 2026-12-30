@@ -11,6 +11,7 @@ checkpoint never rewrites a sealed file or dirties the tree.
 import argparse
 import collections
 import hashlib
+import json
 import os
 import re
 import sys
@@ -115,6 +116,31 @@ def scan_modules(scan):
             scan.fail("copyleft license present: " + token)
     scan.ok("SPDX inventory covers %d Go modules, zero copyleft"
             % len(modules))
+
+    # Root SPDX document must cover every module in go.sum.
+    try:
+        doc = json.loads(read("spdx_inventory.json"))
+        names = {pkg.get("name") for pkg in doc.get("packages", [])}
+        licenses = " ".join(pkg.get("licenseConcluded", "")
+                            for pkg in doc.get("packages", []))
+        scan.check(doc.get("spdxVersion") == "SPDX-2.3",
+                   "spdx_inventory.json is an SPDX 2.3 document")
+        scan.check(all(module in names for module in modules),
+                   "spdx_inventory.json covers every go.sum module")
+        scan.check(not re.search(r"\b(GPL|AGPL|LGPL|MPL|EPL|CDDL)\b",
+                                 licenses),
+                   "spdx_inventory.json has zero copyleft licenses")
+    except (OSError, ValueError) as exc:
+        scan.fail("spdx_inventory.json unreadable: %s" % exc)
+    # Patch paths are repo relative so git apply works at the root.
+    for rel in ("solution/reference.patch", "solution/alt_impl.patch"):
+        headers = [line for line in read(rel).splitlines()
+                   if line.startswith(("--- ", "+++ "))
+                   and "/dev/null" not in line]
+        scan.check(bool(headers) and all(
+            line[4:].startswith(("a/workspace/", "b/workspace/"))
+            for line in headers),
+            rel + " paths are workspace prefixed for git apply")
     verifier_mod = read("verifier/go.mod")
     scan.check("require" not in verifier_mod,
                "verifier module has no third party requires")
@@ -132,6 +158,10 @@ def scan_containers(scan):
                       "COPY checkpoints", "COPY tests", "COPY . ."):
         scan.check(forbidden not in dockerfile,
                    "Dockerfile does not package " + forbidden[5:])
+    for leak in ("audit/", "verifier/", "solution/", "checkpoints/",
+                 "tests/", "verification/"):
+        scan.check(leak not in dockerfile,
+                   "Dockerfile has no " + leak + " reference")
     scan.check("go mod download" in dockerfile,
                "Dockerfile installs pinned drivers into module cache")
     compose = read("docker-compose.yml")

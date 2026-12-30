@@ -142,6 +142,27 @@ def parse_patch(text):
     return files
 
 
+def remap_for_root(root, files):
+    """Patch paths are repo relative (workspace/...). When the
+    target root is the workspace tree itself, as in scratch copies
+    staged by the audit pipeline, strip that prefix so the same
+    patch applies at either level."""
+    paths = [e["old_path"] or e["new_path"] for e in files]
+    if not all(path.startswith("workspace/") for path in paths):
+        return files
+    if os.path.isdir(os.path.join(root, "workspace")):
+        return files
+    stripped = []
+    for entry in files:
+        clone = dict(entry)
+        for key in ("old_path", "new_path", "path"):
+            value = clone.get(key)
+            if value and value.startswith("workspace/"):
+                clone[key] = value[len("workspace/"):]
+        stripped.append(clone)
+    return stripped
+
+
 def reverse_files(files):
     reversed_files = []
     # Keep file and hunk order ascending.  The applier walks each
@@ -301,7 +322,7 @@ def sibling_patch_path(patch_path):
 
 
 def transition(root, patch_path, reverse=False):
-    desired = load_patch(patch_path)
+    desired = remap_for_root(root, load_patch(patch_path))
     if reverse:
         original, state = simulate(root, [reverse_files(desired)])
         return original, state, "reversed"
@@ -312,7 +333,7 @@ def transition(root, patch_path, reverse=False):
     ]
     sibling_path = sibling_patch_path(patch_path)
     if sibling_path:
-        sibling = load_patch(sibling_path)
+        sibling = remap_for_root(root, load_patch(sibling_path))
         sequences.append((
             [reverse_files(sibling), desired],
             "converted from %s" % os.path.basename(sibling_path),

@@ -1,7 +1,7 @@
-diff --git a/bookmarks.go b/bookmarks.go
+diff --git a/workspace/bookmarks.go b/workspace/bookmarks.go
 index fc54dab..2cb8204 100644
---- a/bookmarks.go
-+++ b/bookmarks.go
+--- a/workspace/bookmarks.go
++++ b/workspace/bookmarks.go
 @@ -30,13 +30,29 @@ func (a *app) createBookmark(w http.ResponseWriter, r *http.Request) {
  		return
  	}
@@ -35,10 +35,10 @@ index fc54dab..2cb8204 100644
  	a.cache.MirrorBookmarkKey(r.Context(), key, fingerprint, mark.ID)
  	a.cache.IncrCounter(r.Context(), "bookmark_writes")
  	writeJSON(w, http.StatusCreated, renderBookmark(mark, false))
-diff --git a/errors.go b/errors.go
+diff --git a/workspace/errors.go b/workspace/errors.go
 index 583c7c5..d84f19e 100644
---- a/errors.go
-+++ b/errors.go
+--- a/workspace/errors.go
++++ b/workspace/errors.go
 @@ -66,10 +66,13 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
  // writeError sends one failure response for the request. The trace
  // identifier travels with the request context for log correlation.
@@ -57,10 +57,10 @@ index 583c7c5..d84f19e 100644
  }
  
  // writeInternal logs the underlying failure server side and answers
-diff --git a/etag.go b/etag.go
+diff --git a/workspace/etag.go b/workspace/etag.go
 index 0f3a5e0..36f2808 100644
---- a/etag.go
-+++ b/etag.go
+--- a/workspace/etag.go
++++ b/workspace/etag.go
 @@ -11,10 +11,10 @@ import (
  // computeETag derives the validator for one rendered representation
  // from the record identity and its update stamp.
@@ -75,10 +75,10 @@ index 0f3a5e0..36f2808 100644
  	return `"` + hex.EncodeToString(sum[:12]) + `"`
  }
  
-diff --git a/handlers.go b/handlers.go
+diff --git a/workspace/handlers.go b/workspace/handlers.go
 index b4a0f1c..d554a1d 100644
---- a/handlers.go
-+++ b/handlers.go
+--- a/workspace/handlers.go
++++ b/workspace/handlers.go
 @@ -6,6 +6,7 @@ import (
  	"log"
  	"net/http"
@@ -195,10 +195,10 @@ index b4a0f1c..d554a1d 100644
 +	}
 +	return !strings.Contains(rest, "/")
 +}
-diff --git a/idempotency.go b/idempotency.go
+diff --git a/workspace/idempotency.go b/workspace/idempotency.go
 index e4604e7..6ff5454 100644
---- a/idempotency.go
-+++ b/idempotency.go
+--- a/workspace/idempotency.go
++++ b/workspace/idempotency.go
 @@ -70,3 +70,26 @@ func normalizeKey(raw string) string {
  	}
  	return key
@@ -226,10 +226,10 @@ index e4604e7..6ff5454 100644
 +	l.records[key] = ledgerRecord{Fingerprint: fingerprint, Bookmark: mark.Clone()}
 +	return mark, false, false, nil
 +}
-diff --git a/images.go b/images.go
+diff --git a/workspace/images.go b/workspace/images.go
 index f0bea1b..b1612b3 100644
---- a/images.go
-+++ b/images.go
+--- a/workspace/images.go
++++ b/workspace/images.go
 @@ -16,7 +16,11 @@ func imageURL(entryID string, width int) string {
  // width. The ladder is small enough to scan linearly, and the scan
  // keeps the selection rule in one obvious place.
@@ -243,10 +243,10 @@ index f0bea1b..b1612b3 100644
  	return largestWidth()
  }
  
-diff --git a/middleware.go b/middleware.go
+diff --git a/workspace/middleware.go b/workspace/middleware.go
 index 8043abf..c251cd3 100644
---- a/middleware.go
-+++ b/middleware.go
+--- a/workspace/middleware.go
++++ b/workspace/middleware.go
 @@ -64,6 +64,7 @@ func (a *app) traceMiddleware(next http.Handler) http.Handler {
  			traceID = newTraceID()
  		}
@@ -255,10 +255,10 @@ index 8043abf..c251cd3 100644
  		next.ServeHTTP(w, r.WithContext(ctx))
  	})
  }
-diff --git a/pagination.go b/pagination.go
+diff --git a/workspace/pagination.go b/workspace/pagination.go
 index dd36bf5..d18a24d 100644
---- a/pagination.go
-+++ b/pagination.go
+--- a/workspace/pagination.go
++++ b/workspace/pagination.go
 @@ -1,57 +1,80 @@
  package main
  
@@ -374,10 +374,10 @@ index dd36bf5..d18a24d 100644
 +	}
 +	return entry.ID > key.ID
  }
-diff --git a/pgstore.go b/pgstore.go
+diff --git a/workspace/pgstore.go b/workspace/pgstore.go
 index f6f9c29..cbb1f97 100644
---- a/pgstore.go
-+++ b/pgstore.go
+--- a/workspace/pgstore.go
++++ b/workspace/pgstore.go
 @@ -52,6 +52,10 @@ var schemaStatements = []string{
  	)`,
  	`CREATE INDEX IF NOT EXISTS idempotency_keys_key_idx
@@ -420,10 +420,10 @@ index f6f9c29..cbb1f97 100644
  }
  
  func (s *pgStore) ByID(ctx context.Context, id string) (Entry, bool, error) {
-diff --git a/render.go b/render.go
+diff --git a/workspace/render.go b/workspace/render.go
 index 5aa7cc7..28cb659 100644
---- a/render.go
-+++ b/render.go
+--- a/workspace/render.go
++++ b/workspace/render.go
 @@ -2,19 +2,29 @@ package main
  
  import "time"
@@ -462,10 +462,10 @@ index 5aa7cc7..28cb659 100644
  	return map[string]any{
  		"id":         entry.ID,
  		"title":      entry.Title,
-diff --git a/store.go b/store.go
+diff --git a/workspace/store.go b/workspace/store.go
 index 434d136..f2c5b3f 100644
---- a/store.go
-+++ b/store.go
+--- a/workspace/store.go
++++ b/workspace/store.go
 @@ -15,7 +15,7 @@ type entryStore interface {
  	Backend() string
  	Count(ctx context.Context) (int, error)
@@ -503,10 +503,10 @@ index 434d136..f2c5b3f 100644
  }
  
  func (s *memoryStore) ByID(ctx context.Context, id string) (Entry, bool, error) {
-diff --git a/validation.go b/validation.go
+diff --git a/workspace/validation.go b/workspace/validation.go
 index a4e2805..0760741 100644
---- a/validation.go
-+++ b/validation.go
+--- a/workspace/validation.go
++++ b/workspace/validation.go
 @@ -29,16 +29,35 @@ func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError
  		Width:  profile.ImageWidth,
  		Cursor: q.Get("cursor"),

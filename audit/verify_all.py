@@ -36,7 +36,7 @@ CONTROLS = ("hardcoded_first_page", "idempotency_shortcut",
 REQUIRED = (
     "task.yaml", "instruction.md", "README.md",
     "compatibility_matrix.md", "Dockerfile", "docker-compose.yml",
-    "LICENSE", "LICENSE_AND_PROVENANCE.md",
+    "LICENSE", "LICENSE_AND_PROVENANCE.md", "spdx_inventory.json",
     "workspace/go.mod", "workspace/go.sum", "workspace/main.go",
     "workspace/handlers.go", "workspace/store.go",
     "workspace/pgstore.go", "workspace/cache.go",

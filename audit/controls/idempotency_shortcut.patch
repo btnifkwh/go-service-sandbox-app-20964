@@ -1,7 +1,7 @@
-diff --git a/idempotency.go b/idempotency.go
+diff --git a/workspace/idempotency.go b/workspace/idempotency.go
 index 6ff5454..4f06d87 100644
---- a/idempotency.go
-+++ b/idempotency.go
+--- a/workspace/idempotency.go
++++ b/workspace/idempotency.go
 @@ -80,7 +80,7 @@ func (l *idempotencyLedger) execute(key, fingerprint string,
  	fn func() (Bookmark, error)) (mark Bookmark, replayed bool, conflict bool, err error) {
  	l.mu.Lock()

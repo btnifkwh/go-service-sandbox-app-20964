@@ -1,7 +1,7 @@
-diff --git a/handlers.go b/handlers.go
+diff --git a/workspace/handlers.go b/workspace/handlers.go
 index d554a1d..7fff166 100644
---- a/handlers.go
-+++ b/handlers.go
+--- a/workspace/handlers.go
++++ b/workspace/handlers.go
 @@ -83,7 +83,8 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
  	}
  	// Fetch one extra record to learn whether another page exists

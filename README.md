@@ -113,4 +113,4 @@ recorded in `audit/nop_result.txt`, `audit/negative_controls.txt`,
 `audit/oracle_result.txt` and `audit/alt_impl_result.txt`. AC5,
 provenance: `LICENSE` and `LICENSE_AND_PROVENANCE.md` with the scan
 summary in `audit/compliance_scan.txt`, the module inventory in
-`audit/spdx_inventory.txt` and the seal in `audit/SHA256SUMS`.
+`spdx_inventory.json` and the seal in `audit/SHA256SUMS`.

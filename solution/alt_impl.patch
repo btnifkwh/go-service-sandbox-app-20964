@@ -1,7 +1,7 @@
-diff --git a/bookmarks.go b/bookmarks.go
+diff --git a/workspace/bookmarks.go b/workspace/bookmarks.go
 index fc54dab..07010fc 100644
---- a/bookmarks.go
-+++ b/bookmarks.go
+--- a/workspace/bookmarks.go
++++ b/workspace/bookmarks.go
 @@ -30,16 +30,30 @@ func (a *app) createBookmark(w http.ResponseWriter, r *http.Request) {
  		return
  	}
@@ -40,10 +40,10 @@ index fc54dab..07010fc 100644
  }
  
  // listBookmarks returns every bookmark stored for one entry.
-diff --git a/errors.go b/errors.go
+diff --git a/workspace/errors.go b/workspace/errors.go
 index 583c7c5..471f770 100644
---- a/errors.go
-+++ b/errors.go
+--- a/workspace/errors.go
++++ b/workspace/errors.go
 @@ -65,11 +65,28 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
  
  // writeError sends one failure response for the request. The trace
@@ -77,10 +77,10 @@ index 583c7c5..471f770 100644
  }
  
  // writeInternal logs the underlying failure server side and answers
-diff --git a/etag.go b/etag.go
+diff --git a/workspace/etag.go b/workspace/etag.go
 index 0f3a5e0..96cb240 100644
---- a/etag.go
-+++ b/etag.go
+--- a/workspace/etag.go
++++ b/workspace/etag.go
 @@ -1,21 +1,22 @@
  package main
  
@@ -113,10 +113,10 @@ index 0f3a5e0..96cb240 100644
  }
  
  // etagMatches compares an If-None-Match header value against the
-diff --git a/handlers.go b/handlers.go
+diff --git a/workspace/handlers.go b/workspace/handlers.go
 index b4a0f1c..18413b7 100644
---- a/handlers.go
-+++ b/handlers.go
+--- a/workspace/handlers.go
++++ b/workspace/handlers.go
 @@ -6,6 +6,7 @@ import (
  	"log"
  	"net/http"
@@ -242,10 +242,10 @@ index b4a0f1c..18413b7 100644
 +	}
 +	writeError(w, r, errNotFound("route"))
 +}
-diff --git a/idempotency.go b/idempotency.go
+diff --git a/workspace/idempotency.go b/workspace/idempotency.go
 index e4604e7..cfefd95 100644
---- a/idempotency.go
-+++ b/idempotency.go
+--- a/workspace/idempotency.go
++++ b/workspace/idempotency.go
 @@ -70,3 +70,25 @@ func normalizeKey(raw string) string {
  	}
  	return key
@@ -272,10 +272,10 @@ index e4604e7..cfefd95 100644
 +	l.records[key] = ledgerRecord{Fingerprint: fingerprint, Bookmark: mark}
 +	return mark, false, false, nil
 +}
-diff --git a/images.go b/images.go
+diff --git a/workspace/images.go b/workspace/images.go
 index f0bea1b..0748ae7 100644
---- a/images.go
-+++ b/images.go
+--- a/workspace/images.go
++++ b/workspace/images.go
 @@ -1,6 +1,9 @@
  package main
  
@@ -303,10 +303,10 @@ index f0bea1b..0748ae7 100644
  }
  
  // renditionSet describes the ladder for diagnostics and for clients
-diff --git a/middleware.go b/middleware.go
+diff --git a/workspace/middleware.go b/workspace/middleware.go
 index 8043abf..c251cd3 100644
---- a/middleware.go
-+++ b/middleware.go
+--- a/workspace/middleware.go
++++ b/workspace/middleware.go
 @@ -64,6 +64,7 @@ func (a *app) traceMiddleware(next http.Handler) http.Handler {
  			traceID = newTraceID()
  		}
@@ -315,10 +315,10 @@ index 8043abf..c251cd3 100644
  		next.ServeHTTP(w, r.WithContext(ctx))
  	})
  }
-diff --git a/pagination.go b/pagination.go
+diff --git a/workspace/pagination.go b/workspace/pagination.go
 index dd36bf5..6b66108 100644
---- a/pagination.go
-+++ b/pagination.go
+--- a/workspace/pagination.go
++++ b/workspace/pagination.go
 @@ -3,32 +3,57 @@ package main
  import (
  	"encoding/base64"
@@ -388,10 +388,10 @@ index dd36bf5..6b66108 100644
  }
  
  // pageWindow slices one page out of a canonically ordered catalog,
-diff --git a/render.go b/render.go
+diff --git a/workspace/render.go b/workspace/render.go
 index 5aa7cc7..a68ce31 100644
---- a/render.go
-+++ b/render.go
+--- a/workspace/render.go
++++ b/workspace/render.go
 @@ -2,31 +2,29 @@ package main
  
  import "time"
@@ -461,10 +461,10 @@ index 5aa7cc7..a68ce31 100644
  }
  
  // renderBookmarkList wraps bookmarks in their listing envelope.
-diff --git a/validation.go b/validation.go
+diff --git a/workspace/validation.go b/workspace/validation.go
 index a4e2805..9913ed6 100644
---- a/validation.go
-+++ b/validation.go
+--- a/workspace/validation.go
++++ b/workspace/validation.go
 @@ -21,37 +21,64 @@ type listParams struct {
  	Cursor string
  }
@@ -551,11 +551,11 @@ index a4e2805..9913ed6 100644
  }
  
  // createEntryRequest is the accepted body for record creation.
-diff --git a/views.go b/views.go
+diff --git a/workspace/views.go b/workspace/views.go
 new file mode 100644
 index 0000000..2c9d076
 --- /dev/null
-+++ b/views.go
++++ b/workspace/views.go
 @@ -0,0 +1,54 @@
 +package main
 +
