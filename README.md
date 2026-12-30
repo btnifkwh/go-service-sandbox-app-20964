@@ -14,9 +14,11 @@ repair must satisfy.
 
 ## Container path
 
-One command builds the pinned images, the next runs the whole audit
-pipeline against real Postgres and Redis containers on an internal
-network, and teardown removes everything it made:
+One command builds the pinned images, the next judges the mounted
+workspace exactly as staged against real Postgres and Redis
+containers on an internal network, and teardown removes everything
+it made. The shipped baseline exits nonzero; a workspace carrying
+a correct repair exits 0:
 
 ```
 docker compose build
@@ -27,10 +29,13 @@ docker compose down -v --remove-orphans
 Services: `db` is postgres:16.4-alpine with the schema in
 `db/init/`, `cache` is redis:7.2-alpine, `api` and `solve` run the
 workspace service wired to both through `DATABASE_URL` and
-`REDIS_URL`, and `verify` runs `sh audit/verify_all.sh` with the
-package mounted and `REQUIRE_LIVE_INFRA=1`, so the reference and
-alternative repairs are exercised cross container against the live
-database and cache as well as in memory. Every Go stage pins
+`REDIS_URL`, and `verify` runs `python3 -B audit/live_verify.py`
+with the package mounted and `REQUIRE_LIVE_INFRA=1`, so whichever
+workspace state is staged is exercised cross container against the
+live database and cache. The whole package audit, proving the
+baseline, reference, alternative and negative control variants in
+scratch copies, is `sh audit/verify_all.sh` in the local path
+below. Every Go stage pins
 golang:1.23.4-alpine3.21. The dependency stage downloads the exact
 modules in `workspace/go.mod` and `workspace/go.sum`, the pgx
 Postgres driver and the go-redis client, into a module cache that

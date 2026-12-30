@@ -178,6 +178,8 @@ def scan_containers(scan):
                "compose pins redis:7.2-alpine")
     scan.check("REQUIRE_LIVE_INFRA" in compose,
                "compose verify runs the live infrastructure check")
+    scan.check("audit/live_verify.py" in compose,
+               "compose verify judges the staged workspace state")
 
 
 def scan_tree(scan, files):

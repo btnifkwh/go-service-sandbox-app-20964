@@ -35,8 +35,9 @@ replays from a known state.
 `docker-compose.yml` runs five services on one internal network:
 `db` (postgres:16.4-alpine, schema in `db/init/`), `cache`
 (redis:7.2-alpine), `api` and `solve` (the workspace service wired
-to both), and `verify` (the audit pipeline, which also exercises the
-repaired variants against the real database and cache containers).
+to both), and `verify` (which judges the mounted workspace exactly
+as staged against the real database and cache containers, exiting
+nonzero on the shipped baseline and 0 on a correct repair).
 `GET /readyz` reports which store and cache backends are wired and
 whether they answer; `GET /metrics` exposes request counters and
 latency buckets; `GET /v1/regions` aggregates the catalog by region.
@@ -160,5 +161,7 @@ passes it, and so does any other implementation that honors this
 contract, whatever its internals. `sh audit/verify_all.sh` runs the
 whole pipeline: structure, checksum manifest, compliance and SPDX
 scan, the baseline, reference, alternative and negative control
-variants, and, under `docker compose run --rm verify`, the live
-Postgres and Redis integration run.
+variants in scratch copies. Under `docker compose run --rm verify`,
+`audit/live_verify.py` instead judges the mounted workspace as
+staged against the live Postgres and Redis containers, so the
+baseline fails and a repaired workspace passes.

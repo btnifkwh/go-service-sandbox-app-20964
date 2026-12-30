@@ -49,6 +49,7 @@ REQUIRED = (
     "solution/alt_impl/apply_alt_impl.sh",
     "audit/verify_all.sh", "audit/verify_all.py",
     "audit/compliance_scan.py", "audit/make_manifest.py",
+    "audit/live_verify.py",
     "audit/checkpoint_check.py",
     "audit/controls/hardcoded_first_page.patch",
     "audit/controls/idempotency_shortcut.patch",
@@ -102,8 +103,29 @@ class Pipeline:
             else:
                 self.fail("missing " + rel)
 
+    def applied_patch(self):
+        """Name the solution patch the staged workspace carries."""
+        probe = os.path.join(self.scratch, "manifest-probe")
+        if os.path.exists(probe):
+            shutil.rmtree(probe)
+        shutil.copytree(os.path.join(ROOT, "workspace"), probe)
+        for patch in ("solution/reference.patch",
+                      "solution/alt_impl.patch"):
+            trial = os.path.join(self.scratch, "manifest-trial")
+            if os.path.exists(trial):
+                shutil.rmtree(trial)
+            shutil.copytree(probe, trial)
+            if self.apply_patch(patch, trial, reverse=True).returncode == 0:
+                return patch
+        return None
+
     def manifest(self):
         print("== checksum manifest ==")
+        staged = self.applied_patch()
+        if staged:
+            print("note: staged workspace carries %s; manifest "
+                  "entries under workspace/ describe the baseline "
+                  "and are skipped" % staged)
         path = os.path.join(ROOT, "audit", "SHA256SUMS")
         if not os.path.isfile(path):
             self.fail("audit/SHA256SUMS missing")
@@ -117,6 +139,8 @@ class Pipeline:
                     continue
                 digest, _, rel = line.partition("  ")
                 if rel == ".gitignore":
+                    continue
+                if staged and rel.startswith("workspace/"):
                     continue
                 target = os.path.join(ROOT, rel)
                 if not os.path.isfile(target):

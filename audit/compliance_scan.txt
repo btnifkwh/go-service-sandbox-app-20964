@@ -35,13 +35,14 @@ OK compose service present: verify
 OK compose pins postgres:16.4-alpine
 OK compose pins redis:7.2-alpine
 OK compose verify runs the live infrastructure check
+OK compose verify judges the staged workspace state
 OK no .gitignore in the sealed package
 OK no fake trial artifact model_trial.py
 OK no fake trial artifact model_trial_log.jsonl
 OK no fake trial artifact model_trial_report.md
 OK no fake trial artifact trace.jsonl
 OK zero duplicate files
-OK text scan clean across 69 files
+OK text scan clean across 70 files
 OK starter modules 21 >= 12
 OK starter source bytes 69117 >= 53248
 OK duplicate line rate 0.1609 <= 0.20

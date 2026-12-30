@@ -185,6 +185,7 @@ func buildWorkspace(workspace string) (string, error) {
 	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOPROXY=off", "CGO_ENABLED=0")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
+		_ = os.RemoveAll(tmp)
 		return "", fmt.Errorf("go build in %s: %v\n%s", workspace, err, out)
 	}
 	return bin, nil
@@ -208,6 +209,7 @@ func main() {
 		fmt.Println("FAIL verifier/build", err)
 		os.Exit(1)
 	}
+	defer func() { _ = os.RemoveAll(filepath.Dir(bin)) }()
 	h := &harness{bin: bin, extraEnv: extraEnv, client: &http.Client{Timeout: 10 * time.Second}}
 	suites := []struct {
 		name string
@@ -221,6 +223,7 @@ func main() {
 		if err := h.restart(); err != nil {
 			fmt.Println("FAIL verifier/start", suite.name, err)
 			h.stop()
+			_ = os.RemoveAll(filepath.Dir(bin))
 			os.Exit(1)
 		}
 		suite.run(h)
@@ -242,10 +245,12 @@ func main() {
 		raw = append(raw, '\n')
 		if err := os.WriteFile(*reportPath, raw, 0o644); err != nil {
 			fmt.Println("FAIL verifier/report", err)
+			_ = os.RemoveAll(filepath.Dir(bin))
 			os.Exit(1)
 		}
 		fmt.Printf("report written to %s\n", *reportPath)
 	}
+	_ = os.RemoveAll(filepath.Dir(bin))
 	if rep.Failed > 0 {
 		os.Exit(1)
 	}
