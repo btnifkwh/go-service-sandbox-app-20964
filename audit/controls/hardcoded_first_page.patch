@@ -1,13 +1,14 @@
 diff --git a/handlers.go b/handlers.go
-index 74c5d24..7ac2c21 100644
+index d554a1d..7fff166 100644
 --- a/handlers.go
 +++ b/handlers.go
-@@ -286,7 +286,7 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
+@@ -83,7 +83,8 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
  	}
- 	all := a.store.sorted()
- 	start := 0
--	if raw := r.URL.Query().Get("cursor"); raw != "" {
-+	if raw := ""; raw != "" { // control: cursor ignored, first page replayed
- 		key, err := decodeCursor(raw)
- 		if err != nil {
- 			writeError(w, r, http.StatusBadRequest, "invalid_cursor", "cursor is malformed or tampered")
+ 	// Fetch one extra record to learn whether another page exists
+ 	// without a second count query racing concurrent inserts.
+-	fetched, err := a.store.ListAfter(r.Context(), after, params.Limit+1)
++	fetched, err := a.store.ListAfter(r.Context(), nil, params.Limit+1)
++	_ = after
+ 	if err != nil {
+ 		a.writeInternal(w, r, err)
+ 		return

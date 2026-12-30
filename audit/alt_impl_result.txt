@@ -1,39 +1,269 @@
+2026/12/30 20:07:20 starting entries version=3.0.0 store=memory cache=none reset_on_start=false cache_ttl=1m30s
+2026/12/30 20:07:20 request method=GET path=/healthz status=200 bytes=30 latency_ms=0.06 trace=trace-be23d1f3bf9b6fe3
+2026/12/30 20:07:20 request method=GET path=/healthz status=200 bytes=30 latency_ms=0.02 trace=trace-4af6bb79e22a1eb4
 PASS functional/health_ok status=200 entries=240
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.58 trace=trace-f0d818b8381befdf
 PASS functional/desktop_default_page status=200 items=20 first=e-0001 cursor=true
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.42 trace=trace-5932e3c6b9936dc2
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5762 latency_ms=0.40 trace=trace-33564d1c34e60029
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5740 latency_ms=0.61 trace=trace-d88a69033b637498
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5756 latency_ms=0.43 trace=trace-064e55ba58e10c87
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5767 latency_ms=0.41 trace=trace-5ae495bd7f0cd623
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5802 latency_ms=0.40 trace=trace-b568656cfc9b89f3
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5816 latency_ms=0.51 trace=trace-7c5c8f790185293b
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5825 latency_ms=0.46 trace=trace-3369e0e188589749
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5802 latency_ms=0.47 trace=trace-245cf9ba1be728e1
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5817 latency_ms=0.37 trace=trace-f52553389268edd5
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5824 latency_ms=0.47 trace=trace-73cd0df492cdf420
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5786 latency_ms=0.33 trace=trace-1fb9301b5c573368
 PASS functional/pagination_sweep_unique_240 pages=12 unique_ids=240 first=e-0001 last=e-0240
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.40 trace=trace-9fd718de6a9e13d4
+2026/12/30 20:07:20 entry created id=e-0241 region=old-town label="Old Town"
+2026/12/30 20:07:20 request method=POST path=/v1/entries status=201 bytes=273 latency_ms=0.11 trace=trace-ca77713957799920
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5762 latency_ms=0.35 trace=trace-216c73fccd429200
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5740 latency_ms=0.36 trace=trace-26aa943582cd9fbe
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5756 latency_ms=0.51 trace=trace-9d374f549a23b2fd
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5767 latency_ms=0.41 trace=trace-92d414896aa63341
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5802 latency_ms=0.36 trace=trace-45924795a44c966f
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5816 latency_ms=1.73 trace=trace-d90cdb2ca8a900cd
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5825 latency_ms=0.39 trace=trace-abdc62b3d2035c01
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5802 latency_ms=0.51 trace=trace-a7332e80910c31ca
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5817 latency_ms=1.26 trace=trace-9d18f023ba9cb5d8
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5824 latency_ms=0.38 trace=trace-0af838007746ea6f
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5786 latency_ms=0.41 trace=trace-dced5846647e056d
 PASS functional/pagination_insert_stability created=e-0241 originals_once=240 duplicated_ids=0
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5722 latency_ms=0.39 trace=trace-7b0302c0bf068b16
 PASS functional/timestamps_utc_rfc3339 sample=2026-11-02T09:01:00Z
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0007 status=200 bytes=273 latency_ms=0.04 trace=trace-fd1568740157d6b2
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0007 status=200 bytes=273 latency_ms=0.03 trace=trace-7a7097ee2b2b91b5
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0007 status=200 bytes=273 latency_ms=0.02 trace=trace-f2ac7b9fb9d3cf22
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0007 status=200 bytes=275 latency_ms=0.05 trace=trace-ce9d85ff614ea979
 PASS functional/image_negotiation_widths 300->320 480->480 481->640 2000->1600
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0007 status=200 bytes=275 latency_ms=0.05 trace=trace-95829ecaab206f4a
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0007 status=200 bytes=273 latency_ms=0.03 trace=trace-5dd81463979983a5
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0007 status=200 bytes=273 latency_ms=0.02 trace=trace-34a9373e849f93ca
 PASS functional/image_defaults_by_client desktop=1280 mobile=480 native=960
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2860 latency_ms=0.20 trace=trace-123255ec365dc7e6
 PASS functional/mobile_default_page_size items=10
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2860 latency_ms=0.22 trace=trace-4651252948d2ce33
 PASS functional/unknown_client_defaults_mobile status=200 items=10 image_width=480
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0010/bookmarks status=201 bytes=147 latency_ms=0.07 trace=trace-db47d0e2d0eb72be
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0010/bookmarks status=200 bytes=146 latency_ms=0.03 trace=trace-fe107dc7fd1ea54a
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0010/bookmarks status=200 bytes=146 latency_ms=0.05 trace=trace-516e61c99b6020c6
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0010/bookmarks status=200 bytes=169 latency_ms=0.03 trace=trace-2b937b77999385e2
 PASS functional/idempotent_replay_same_bookmark statuses=201/200/200 bookmark=b-0001 stored=1
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0010/bookmarks status=409 bytes=140 latency_ms=0.09 trace=trace-8e8c4c0836a7dbdb
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0010/bookmarks status=200 bytes=169 latency_ms=0.01 trace=trace-d9939fc770e984e8
 PASS functional/idempotency_conflict_409 status=409 code=idempotency_conflict stored=1
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=791 latency_ms=0.15 trace=trace-4182f244e5dad840
 PASS functional/legacy_v1_fields items=3 first_keys_checked=true
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=1259 latency_ms=0.27 trace=trace-1702324480fd18ce
 PASS functional/legacy_aliases items=5 alias_img_320=true
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=97 latency_ms=0.12 trace=verify-trace-42
 PASS functional/error_envelope_bad_cursor status=400 code=invalid_cursor trace_echoed=true
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0001 status=200 bytes=280 latency_ms=0.04 trace=trace-c61c801b73a8ed86
 PASS functional/trace_id_on_success trace_present=true
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-9999 status=404 bytes=95 latency_ms=0.01 trace=trace-1658778952f19b7f
 PASS functional/not_found_envelope status=404 code=not_found
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0003 status=200 bytes=275 latency_ms=0.05 trace=trace-0efeeb43e332c205
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0003 status=304 bytes=0 latency_ms=0.02 trace=trace-ac99b99564bf7274
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0003 status=200 bytes=232 latency_ms=0.02 trace=trace-a711cfca1dbef22e
 PASS functional/detail_etag_revalidation etag_present=true revalidate_status=304 legacy_tag_differs=true
+2026/12/30 20:07:20 entry created id=e-0242 region=riverbend label="Riverbend"
+2026/12/30 20:07:20 request method=POST path=/v1/entries status=201 bytes=271 latency_ms=0.04 trace=trace-ed3f21e5e9d0ba18
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0242 status=200 bytes=271 latency_ms=0.02 trace=trace-7d4438367ef37a15
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=349 latency_ms=0.25 trace=trace-8c4912971680900e
 PASS functional/create_entry_roundtrip status=201 id=e-0242 sorts_first=true
+2026/12/30 20:07:20 starting entries version=3.0.0 store=memory cache=none reset_on_start=false cache_ttl=1m30s
+2026/12/30 20:07:20 request method=GET path=/healthz status=200 bytes=30 latency_ms=0.11 trace=trace-ebf9792173ee55a8
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=14255 latency_ms=0.93 trace=trace-04d363bc98adb135
 PASS regression/limit_clamped_to_50 items=50
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=116 latency_ms=0.07 trace=trace-dbf6e24655a2e622
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=116 latency_ms=0.01 trace=trace-abcc850ed36a295c
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=116 latency_ms=0.00 trace=trace-82a638218ce1cbcb
 PASS regression/invalid_limit_400 limit=0:400/invalid_limit limit=-3:400/invalid_limit limit=abc:400/invalid_limit
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=122 latency_ms=0.00 trace=trace-ea0267cf7a27ebda
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=122 latency_ms=0.01 trace=trace-90f5b4a3d39cdb37
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=122 latency_ms=0.00 trace=trace-a546d40a2c215f0e
 PASS regression/invalid_image_width_400 img_w=0:400/invalid_image_width img_w=-1:400/invalid_image_width img_w=wide:400/invalid_image_width
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0005/bookmarks status=400 bytes=128 latency_ms=0.04 trace=trace-bf0eb8d0555a0c64
 PASS regression/missing_idempotency_key_400 status=400 code=missing_idempotency_key
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-9999/bookmarks status=404 bytes=95 latency_ms=0.02 trace=trace-40921e093fdfbbdb
 PASS regression/bookmark_missing_entry_404 status=404 code=not_found
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=201 bytes=155 latency_ms=0.09 trace=trace-d33f2e75224d4f81
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.04 trace=trace-42ac12170e6c3f57
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.09 trace=trace-8bad6311318a6da9
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.06 trace=trace-79e5304de36939ed
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.03 trace=trace-444bcc88151d5edf
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.02 trace=trace-b55097928b6ed210
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.02 trace=trace-17df0f8397adfee9
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.07 trace=trace-6c99987dc6321c2d
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.02 trace=trace-7f8bff9d6be814f9
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.03 trace=trace-9288b9614c09feb5
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.02 trace=trace-076996e3c622c2fc
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0020/bookmarks status=200 bytes=154 latency_ms=0.02 trace=trace-09c746615aa36893
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0020/bookmarks status=200 bytes=177 latency_ms=0.03 trace=trace-256d6cbbbb586499
 PASS regression/concurrent_same_key_single_bookmark racers=12 created_responses=1 stored=1
+2026/12/30 20:07:20 request method=DELETE path=/v1/entries status=405 bytes=122 latency_ms=0.01 trace=trace-6422f635127a8dea
 PASS regression/method_not_allowed_envelope status=405 code=method_not_allowed
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=356 latency_ms=0.09 trace=trace-1b90965b8f1d262a
 PASS regression/content_type_json content_type=application/json; charset=utf-8
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=400 bytes=104 latency_ms=0.07 trace=trace-97c7cffb60269c14
 PASS regression/cursor_tamper_400_not_500 status=400 code=invalid_cursor
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0005/bookmarks status=400 bytes=108 latency_ms=0.01 trace=trace-c1e85bc2f214d251
 PASS regression/bookmark_validation_400 status=400 code=validation_failed
+2026/12/30 20:07:20 request method=POST path=/v1/entries status=400 bytes=105 latency_ms=0.03 trace=trace-e1fc3e8314d84d73
 PASS regression/create_entry_validation_400 status=400 code=validation_failed
+2026/12/30 20:07:20 request method=GET path=/v1/unknown-route status=404 bytes=95 latency_ms=0.01 trace=trace-7f6319231be1eb37
 PASS regression/unknown_route_404_envelope status=404 code=not_found
+2026/12/30 20:07:20 starting entries version=3.0.0 store=memory cache=none reset_on_start=false cache_ttl=1m30s
+2026/12/30 20:07:20 request method=GET path=/healthz status=200 bytes=30 latency_ms=0.06 trace=trace-3d2219d83409e830
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.78 trace=trace-6dbfa87ec3af4a14
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0001 status=200 bytes=280 latency_ms=0.06 trace=trace-eb7ffc34803efbb5
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0001/bookmarks status=201 bytes=153 latency_ms=0.06 trace=trace-6eeb4e591772ed92
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0001/bookmarks status=200 bytes=175 latency_ms=0.06 trace=trace-563f1b608461f293
 PASS interaction/desktop_flow detail=200 save=201 stored=1
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.37 trace=trace-af1b04c36e6fe89f
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2891 latency_ms=0.23 trace=trace-92e5f02af03fc823
 PASS interaction/mobile_flow_defaults page1=10 image_width=480 page2=10 overlap=false
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0042 status=200 bytes=282 latency_ms=0.06 trace=trace-9de9fdd85371551b
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0042 status=304 bytes=0 latency_ms=0.01 trace=trace-4eded27481a6535c
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0042/bookmarks status=201 bytes=148 latency_ms=0.04 trace=trace-bbba559f4121768b
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0042/bookmarks status=200 bytes=147 latency_ms=0.05 trace=trace-1bd8532a50241833
 PASS interaction/native_etag_and_retry_flow revalidate=304 saves=201/200 same_bookmark=true
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0060/bookmarks status=201 bytes=145 latency_ms=0.03 trace=trace-bdd2de21e4bed61c
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0060/bookmarks status=200 bytes=144 latency_ms=0.04 trace=trace-6f74dc6e0ee77917
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0060/bookmarks status=200 bytes=144 latency_ms=0.04 trace=trace-6a62e853f6c3be7a
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0060/bookmarks status=200 bytes=144 latency_ms=0.03 trace=trace-26e03b5fdd230126
+2026/12/30 20:07:20 request method=POST path=/v1/entries/e-0060/bookmarks status=200 bytes=144 latency_ms=0.02 trace=trace-56810cf897bdc152
+2026/12/30 20:07:20 request method=GET path=/v1/entries/e-0060/bookmarks status=200 bytes=167 latency_ms=0.02 trace=trace-1e2564cc06da90d2
 PASS interaction/weak_network_retry_sequence attempts=5 distinct_bookmarks=1 stored=1
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=1495 latency_ms=0.15 trace=trace-34d468daca7f08ee
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=1485 latency_ms=0.13 trace=trace-f1c3f694a5fb4f15
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=1485 latency_ms=0.15 trace=trace-0f8d66ec2de26c58
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=1270 latency_ms=0.19 trace=trace-c3e6886d420cc093
 PASS interaction/mixed_client_same_order desktop=e-0001 mobile=e-0001 native=e-0001 legacy=e-0001
-interaction p95 latency measured 386µs over 120 requests
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.35 trace=trace-2fdec803f981d1e5
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.23 trace=trace-d063b59f9c85462a
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.34 trace=trace-30dd1243962ba030
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.19 trace=trace-69da5b9c7a8f27a9
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.36 trace=trace-c7e0eb6e14303b52
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.18 trace=trace-f70d13e3a09dfe20
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.35 trace=trace-3136e2e1ac4bf7c7
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.31 trace=trace-41196fc29ff8ad75
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.37 trace=trace-4d9c8badbdeb601d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.20 trace=trace-63fbfe8b783c8bab
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.37 trace=trace-2796dd42e3b1616d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.19 trace=trace-14957822569ff089
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.70 trace=trace-bb5215c721160876
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.21 trace=trace-c382756cbb788ea0
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.48 trace=trace-10b7de0cab603764
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.27 trace=trace-d635348b3a63a04f
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.35 trace=trace-89184847aceae540
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.22 trace=trace-43cb16431d38e30d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.34 trace=trace-0c2dd2a6658e2d61
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.20 trace=trace-f0a96b9bf3756dbe
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.85 trace=trace-8e23e20353d5e572
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.20 trace=trace-3d751c0c47a33bc3
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.54 trace=trace-93c04996b0994965
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.17 trace=trace-2adf9b568573b447
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.36 trace=trace-9fe4db8436c9407e
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.30 trace=trace-19514558a6dbf1ec
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.33 trace=trace-5ec16916ce4832d9
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.17 trace=trace-41942d73c69125c5
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.34 trace=trace-4c739aeeeffe90c7
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.21 trace=trace-d23dd0f70de2e692
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.54 trace=trace-29018a6e37b1030e
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.17 trace=trace-67f9dcbbc6b1de18
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.44 trace=trace-512ae0a43c8070f2
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.23 trace=trace-e9a4820dc1aadd88
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.51 trace=trace-ed8835287315cf8f
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.22 trace=trace-461a10ff9dc1ca89
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.41 trace=trace-3a5ffbc6dd1b7089
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.16 trace=trace-8c9f736b9628d7d6
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.47 trace=trace-b50ee3e957834281
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.17 trace=trace-52ae8246db00ff72
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.34 trace=trace-bf7d6b728a8c75bb
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.16 trace=trace-558ecec84f467283
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.56 trace=trace-3268ea5e6f0f369b
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.26 trace=trace-d3b350bdf6978025
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.33 trace=trace-fa1e2d4b6baa035d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.18 trace=trace-605ab2c3250284a1
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.27 trace=trace-4c5df5630cb8f1b5
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.16 trace=trace-bdb27ed8bb2f3e39
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.48 trace=trace-db81f053b00ff9e0
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.16 trace=trace-447af140338e75a8
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.45 trace=trace-5c9535d40ff4f392
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.22 trace=trace-5322770c0ab945cd
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.34 trace=trace-f32d28f3b3f13666
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.26 trace=trace-69798ee6e72f91ea
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.30 trace=trace-9eb334ae8538ac29
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.13 trace=trace-345bb401d0f8e683
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.36 trace=trace-cf043579e25ffa77
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.21 trace=trace-b6bb663768ace216
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=1.27 trace=trace-e9514a841de48708
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.18 trace=trace-7a26e71a7d4aec84
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.40 trace=trace-9dc6c9bb305938c1
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.17 trace=trace-0bf4dfaffd5c3c6c
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.45 trace=trace-993825bdef63c4db
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.14 trace=trace-c37b2eea49587edc
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.34 trace=trace-9b73f74732626858
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.21 trace=trace-00e7f79f5850f991
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.31 trace=trace-7879d8edab082467
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.15 trace=trace-4f262a903584533a
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.28 trace=trace-1adc7d12a602cdaa
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.26 trace=trace-a2d5a4e76080f8f6
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.43 trace=trace-5290b469b8214b86
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.17 trace=trace-b28cfb303f3db073
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.34 trace=trace-1a8120d24d935403
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.17 trace=trace-d5723db699df0231
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.28 trace=trace-f7f3a882cafb53a9
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.24 trace=trace-b3f3be513247402b
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.41 trace=trace-4f24043cc088203d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.17 trace=trace-854a4007cae74b36
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.52 trace=trace-4eb7b54854f9973c
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.16 trace=trace-08f58f8b16b010a8
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.44 trace=trace-bd059f4f329814ea
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.24 trace=trace-f450f8d7f10c03e4
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.30 trace=trace-50cf5bcc587cc130
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.14 trace=trace-ad1e3e55458533b8
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.27 trace=trace-795f73373984d42d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.50 trace=trace-549ebe70b6c2e9c6
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.97 trace=trace-0e8dba475ba96a4f
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.43 trace=trace-92db6159732f7c83
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.47 trace=trace-54caf1466ed5ba3d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.22 trace=trace-4b4caee891004bca
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.44 trace=trace-39bb2eec933ff696
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.16 trace=trace-29029d9b6a8185ed
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.29 trace=trace-c760d4ddf7b1640c
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.32 trace=trace-48caf49136c5c62c
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.62 trace=trace-f7fdbbc3bae80c88
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.72 trace=trace-31732d0925a974ba
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.52 trace=trace-13c0d25284a8f058
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.21 trace=trace-1f33854020ae8c3d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.31 trace=trace-3e91cc54dc016337
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.17 trace=trace-0777c86e811ebcb9
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.47 trace=trace-b0aa4781f3300574
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.24 trace=trace-38e6dcbd406f1efc
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.38 trace=trace-f24939b90f114725
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.15 trace=trace-91a28307b11bb47c
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.27 trace=trace-ffc598863dc583fa
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.20 trace=trace-35ce09034e0f3a0d
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.39 trace=trace-465fc2722cb275a9
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.15 trace=trace-fe65acd5c3942f28
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.40 trace=trace-89db7fa549133a73
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.24 trace=trace-f7bf1731f1cc8bdf
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.30 trace=trace-ae331e03347816c0
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.23 trace=trace-b424b67cff200239
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.27 trace=trace-97f0fa87cb35114c
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.25 trace=trace-593dc3e6a9a8819a
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.43 trace=trace-9d1d71df9016cd18
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.18 trace=trace-f817e3b126ace34a
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=0.44 trace=trace-1ff2b477027ac36e
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=0.16 trace=trace-c7e6f1d523c17bd4
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=0.44 trace=trace-68ff444878758d9b
+2026/12/30 20:07:20 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=0.16 trace=trace-bd64caa347976aa6
+interaction p95 latency measured 1.028ms over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=alt passed=36 failed=0 total=36
-report written to /tmp/tmp.DTgDm3I2UB/report-alt.json
+report written to /tmp/entries-audit-0vqzbtho/report-alt.json

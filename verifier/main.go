@@ -37,11 +37,12 @@ type report struct {
 }
 
 type harness struct {
-	bin     string
-	cmd     *exec.Cmd
-	base    string
-	client  *http.Client
-	results []checkResult
+	extraEnv []string
+	bin      string
+	cmd      *exec.Cmd
+	base     string
+	client   *http.Client
+	results  []checkResult
 }
 
 func (h *harness) record(suite, name string, pass bool, detail string) {
@@ -55,7 +56,23 @@ func (h *harness) record(suite, name string, pass bool, detail string) {
 
 func (h *harness) start() error {
 	cmd := exec.Command(h.bin)
-	cmd.Env = append(os.Environ(), "HOST=127.0.0.1", "PORT=0")
+	// The workspace under test starts from a known state: live
+	// infrastructure variables from the surrounding environment are
+	// scrubbed unless the caller passes them explicitly with -env,
+	// which is how the compose live check points a variant at the
+	// real database and cache containers.
+	env := []string{}
+	for _, kv := range os.Environ() {
+		name := kv[:strings.Index(kv, "=")]
+		switch name {
+		case "DATABASE_URL", "REDIS_URL", "RESET_ON_START",
+			"API_BASE_URL", "REQUIRE_LIVE_INFRA":
+			continue
+		}
+		env = append(env, kv)
+	}
+	cmd.Env = append(env, "HOST=127.0.0.1", "PORT=0")
+	cmd.Env = append(cmd.Env, h.extraEnv...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -177,6 +194,8 @@ func main() {
 	workspace := flag.String("workspace", "workspace", "workspace directory to build and exercise")
 	reportPath := flag.String("report", "", "optional path for the deterministic JSON report")
 	label := flag.String("label", "workspace", "label recorded in the report")
+	var extraEnv multiFlag
+	flag.Var(&extraEnv, "env", "extra KEY=VALUE environment for the workspace process, repeatable")
 	flag.Parse()
 
 	abs, err := filepath.Abs(*workspace)
@@ -189,7 +208,7 @@ func main() {
 		fmt.Println("FAIL verifier/build", err)
 		os.Exit(1)
 	}
-	h := &harness{bin: bin, client: &http.Client{Timeout: 10 * time.Second}}
+	h := &harness{bin: bin, extraEnv: extraEnv, client: &http.Client{Timeout: 10 * time.Second}}
 	suites := []struct {
 		name string
 		run  func(*harness)
@@ -230,4 +249,17 @@ func main() {
 	if rep.Failed > 0 {
 		os.Exit(1)
 	}
+}
+
+// multiFlag collects repeatable -env values.
+type multiFlag []string
+
+func (m *multiFlag) String() string { return strings.Join(*m, ",") }
+
+func (m *multiFlag) Set(value string) error {
+	if !strings.Contains(value, "=") {
+		return fmt.Errorf("env value %q is not KEY=VALUE", value)
+	}
+	*m = append(*m, value)
+	return nil
 }

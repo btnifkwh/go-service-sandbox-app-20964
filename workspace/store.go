@@ -1,16 +1,33 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"sort"
 	"sync"
-	"time"
 )
 
-// store holds the catalog and every bookmark in memory. The seeded
-// catalog is rebuilt on each start, so a cold container and a local
-// run serve the same records.
-type store struct {
+// entryStore is the storage contract behind the HTTP layer. Two
+// implementations ship in the workspace: an in memory store seeded
+// at startup for local runs, and a Postgres store selected when
+// DATABASE_URL is present. Handlers depend only on this interface,
+// so both backends serve the same routes and renderings.
+type entryStore interface {
+	Backend() string
+	Count(ctx context.Context) (int, error)
+	Sorted(ctx context.Context) ([]Entry, error)
+	Page(ctx context.Context, offset, limit int) ([]Entry, error)
+	ByID(ctx context.Context, id string) (Entry, bool, error)
+	Create(ctx context.Context, title, region string) (Entry, error)
+	Bookmarks(ctx context.Context, entryID string) ([]Bookmark, error)
+	AddBookmark(ctx context.Context, entryID, userRef, note, key string) (Bookmark, error)
+	Ping(ctx context.Context) error
+	Close()
+}
+
+// memoryStore keeps the catalog and bookmarks in process memory. A
+// single mutex guards every field; reads copy records out so
+// handlers never share mutable state with the store.
+type memoryStore struct {
 	mu        sync.Mutex
 	entries   []Entry
 	bookmarks []Bookmark
@@ -19,91 +36,130 @@ type store struct {
 	inserts   int
 }
 
-func newStore() *store {
-	return &store{
+// newMemoryStore seeds the deterministic catalog.
+func newMemoryStore() *memoryStore {
+	return &memoryStore{
 		entries:  seedEntries(),
-		nextSeq:  241,
+		nextSeq:  catalogSize + 1,
 		nextMark: 1,
 	}
 }
 
-func (s *store) count() int {
+func (s *memoryStore) Backend() string { return "memory" }
+
+func (s *memoryStore) Close() {}
+
+func (s *memoryStore) Ping(ctx context.Context) error { return ctx.Err() }
+
+func (s *memoryStore) Count(ctx context.Context) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return len(s.entries)
+	return len(s.entries), nil
 }
 
-// sorted returns the catalog in canonical order: most recently
-// updated first, id ascending as the tie breaker.
-func (s *store) sorted() []Entry {
+// Sorted returns the whole catalog in canonical order.
+func (s *memoryStore) Sorted(ctx context.Context) ([]Entry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.sortedLocked(), nil
+}
+
+func (s *memoryStore) sortedLocked() []Entry {
 	out := make([]Entry, len(s.entries))
-	copy(out, s.entries)
-	sort.Slice(out, func(i, j int) bool {
-		if !out[i].UpdatedAt.Equal(out[j].UpdatedAt) {
-			return out[i].UpdatedAt.After(out[j].UpdatedAt)
-		}
-		return out[i].ID < out[j].ID
-	})
+	for i, entry := range s.entries {
+		out[i] = entry.Clone()
+	}
+	sort.Slice(out, func(i, j int) bool { return canonicalLess(out[i], out[j]) })
 	return out
 }
 
-func (s *store) byID(id string) (Entry, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, e := range s.entries {
-		if e.ID == id {
-			return e, true
-		}
+// Page returns the window starting at offset in canonical order.
+func (s *memoryStore) Page(ctx context.Context, offset, limit int) ([]Entry, error) {
+	all, err := s.Sorted(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return Entry{}, false
+	return pageWindow(all, offset, limit), nil
 }
 
-func (s *store) create(title, region string) Entry {
+func (s *memoryStore) ByID(ctx context.Context, id string) (Entry, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return Entry{}, false, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, entry := range s.entries {
+		if entry.ID == id {
+			return entry.Clone(), true, nil
+		}
+	}
+	return Entry{}, false, nil
+}
+
+// Create appends a record with the next sequential identifier.
+func (s *memoryStore) Create(ctx context.Context, title, region string) (Entry, error) {
+	if err := ctx.Err(); err != nil {
+		return Entry{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.inserts++
-	e := Entry{
-		Seq:       s.nextSeq,
-		ID:        fmt.Sprintf("e-%04d", s.nextSeq),
-		Title:     title,
-		Region:    region,
-		Summary:   fmt.Sprintf("Field notes for %s in the %s area, added after launch.", title, region),
-		UpdatedAt: virtualNow.Add(time.Duration(s.inserts) * time.Minute),
-		Tags:      []string{"walking", "history"},
-	}
+	entry := createdEntry(s.nextSeq, s.inserts, title, region)
 	s.nextSeq++
-	s.entries = append(s.entries, e)
-	return e
+	s.entries = append(s.entries, entry)
+	return entry.Clone(), nil
 }
 
-// addBookmark appends a bookmark. Callers pass the client supplied
-// idempotency key through, but the current build does not look at it,
-// so a weak network retry stores a second copy.
-func (s *store) addBookmark(entryID, userRef, note, idempotencyKey string) Bookmark {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	b := Bookmark{
-		ID:        fmt.Sprintf("b-%04d", s.nextMark),
-		EntryID:   entryID,
-		UserRef:   userRef,
-		Note:      note,
-		CreatedAt: virtualNow.Add(time.Duration(s.nextMark) * time.Minute),
+// Bookmarks returns the bookmarks stored for one entry, oldest
+// first, which is also identifier order.
+func (s *memoryStore) Bookmarks(ctx context.Context, entryID string) ([]Bookmark, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	s.nextMark++
-	s.bookmarks = append(s.bookmarks, b)
-	return b
-}
-
-func (s *store) bookmarksFor(entryID string) []Bookmark {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []Bookmark{}
-	for _, b := range s.bookmarks {
-		if b.EntryID == entryID {
-			out = append(out, b)
+	for _, mark := range s.bookmarks {
+		if mark.EntryID == entryID {
+			out = append(out, mark.Clone())
 		}
 	}
-	return out
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+// AddBookmark stores one bookmark row and records the client
+// supplied key alongside it in the ledger table shape the Postgres
+// backend mirrors.
+func (s *memoryStore) AddBookmark(ctx context.Context, entryID, userRef, note, key string) (Bookmark, error) {
+	if err := ctx.Err(); err != nil {
+		return Bookmark{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	mark := Bookmark{
+		ID:        bookmarkID(s.nextMark),
+		EntryID:   entryID,
+		UserRef:   userRef,
+		Note:      note,
+		CreatedAt: bookmarkStamp(s.nextMark),
+	}
+	s.nextMark++
+	s.bookmarks = append(s.bookmarks, mark)
+	_ = key
+	return mark.Clone(), nil
+}
+
+// bookmarkTotal reports how many bookmarks exist across entries.
+// Metrics and readiness use it as a cheap activity gauge.
+func (s *memoryStore) bookmarkTotal() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.bookmarks)
 }

@@ -1,561 +1,572 @@
-diff --git a/handlers.go b/handlers.go
-index c235dd0..74c5d24 100644
---- a/handlers.go
-+++ b/handlers.go
-@@ -1,7 +1,11 @@
- package main
- 
- import (
-+	"context"
-+	"crypto/rand"
-+	"crypto/sha256"
- 	"encoding/base64"
-+	"encoding/hex"
- 	"encoding/json"
- 	"fmt"
- 	"net/http"
-@@ -12,7 +16,8 @@ import (
- 
- // app wires the store to the HTTP routes. One process serves desktop
- // browsers, mobile browsers, native clients and the legacy v1 build;
--// the differences are meant to be handled here, in one place.
-+// every cross client difference is resolved in this layer so the
-+// catalog logic underneath stays shared.
- type app struct {
- 	store *store
- }
-@@ -23,13 +28,79 @@ func newApp() *app {
- 
- func (a *app) routes() http.Handler {
- 	mux := http.NewServeMux()
--	mux.HandleFunc("GET /healthz", a.health)
--	mux.HandleFunc("GET /v1/entries", a.listEntries)
--	mux.HandleFunc("POST /v1/entries", a.createEntry)
--	mux.HandleFunc("GET /v1/entries/{id}", a.getEntry)
--	mux.HandleFunc("POST /v1/entries/{id}/bookmarks", a.createBookmark)
--	mux.HandleFunc("GET /v1/entries/{id}/bookmarks", a.listBookmarks)
--	return mux
-+	mux.HandleFunc("/healthz", only(http.MethodGet, a.health))
-+	mux.HandleFunc("/v1/entries", a.entriesRoute)
-+	mux.HandleFunc("/v1/entries/{id}", only(http.MethodGet, a.getEntry))
-+	mux.HandleFunc("/v1/entries/{id}/bookmarks", a.bookmarksRoute)
-+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-+		writeError(w, r, http.StatusNotFound, "not_found", "route not found")
+diff --git a/bookmarks.go b/bookmarks.go
+index fc54dab..2cb8204 100644
+--- a/bookmarks.go
++++ b/bookmarks.go
+@@ -30,13 +30,29 @@ func (a *app) createBookmark(w http.ResponseWriter, r *http.Request) {
+ 		return
+ 	}
+ 	key := normalizeKey(r.Header.Get(headerIdempotency))
+-	mark, err := a.store.AddBookmark(r.Context(), entryID, req.UserRef, req.Note, key)
++	if key == "" {
++		writeError(w, r, newAPIError(http.StatusBadRequest,
++			codeMissingIdemKey, "Idempotency-Key header is required"))
++		return
++	}
++	fingerprint := bookmarkFingerprint(entryID, req.UserRef, req.Note)
++	mark, replayed, conflict, err := a.ledger.execute(key, fingerprint, func() (Bookmark, error) {
++		return a.store.AddBookmark(r.Context(), entryID, req.UserRef, req.Note, key)
 +	})
-+	return withTrace(mux)
-+}
-+
-+// only restricts a route to one method and answers the rest with the
-+// uniform 405 envelope instead of the mux default plain text.
-+func only(method string, next http.HandlerFunc) http.HandlerFunc {
-+	return func(w http.ResponseWriter, r *http.Request) {
-+		if r.Method != method {
-+			w.Header().Set("Allow", method)
-+			writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed on this route")
-+			return
-+		}
-+		next(w, r)
+ 	if err != nil {
+ 		a.writeInternal(w, r, err)
+ 		return
+ 	}
+-	fingerprint := bookmarkFingerprint(entryID, req.UserRef, req.Note)
+-	a.ledger.record(key, fingerprint, mark)
++	if conflict {
++		writeError(w, r, newAPIError(http.StatusConflict,
++			codeIdempotencyClash, "Idempotency-Key was used with a different request"))
++		return
 +	}
-+}
-+
-+func (a *app) entriesRoute(w http.ResponseWriter, r *http.Request) {
-+	switch r.Method {
-+	case http.MethodGet:
-+		a.listEntries(w, r)
-+	case http.MethodPost:
-+		a.createEntry(w, r)
-+	default:
-+		w.Header().Set("Allow", "GET, POST")
-+		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed on this route")
++	if replayed {
++		w.Header().Set("Idempotency-Replayed", "true")
++		writeJSON(w, http.StatusOK, renderBookmark(mark, true))
++		return
 +	}
-+}
-+
-+func (a *app) bookmarksRoute(w http.ResponseWriter, r *http.Request) {
-+	switch r.Method {
-+	case http.MethodGet:
-+		a.listBookmarks(w, r)
-+	case http.MethodPost:
-+		a.createBookmark(w, r)
-+	default:
-+		w.Header().Set("Allow", "GET, POST")
-+		writeError(w, r, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed on this route")
-+	}
-+}
-+
-+type traceKey struct{}
-+
-+// withTrace echoes the client supplied X-Trace-Id, or generates one,
-+// on every response, and carries it in the request context so error
-+// envelopes can repeat the same value.
-+func withTrace(next http.Handler) http.Handler {
-+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-+		traceID := strings.TrimSpace(r.Header.Get("X-Trace-Id"))
-+		if traceID == "" {
-+			var buf [8]byte
-+			if _, err := rand.Read(buf[:]); err == nil {
-+				traceID = "tr-" + hex.EncodeToString(buf[:])
-+			} else {
-+				traceID = "tr-unavailable"
-+			}
-+		}
-+		w.Header().Set("X-Trace-Id", traceID)
-+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), traceKey{}, traceID)))
-+	})
-+}
-+
-+func traceOf(r *http.Request) string {
-+	if v, ok := r.Context().Value(traceKey{}).(string); ok {
-+		return v
-+	}
-+	return ""
- }
- 
- func writeJSON(w http.ResponseWriter, status int, payload any) {
-@@ -38,13 +109,16 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
- 	_ = json.NewEncoder(w).Encode(payload)
- }
- 
--// writeError is the current error path: a plain text line. Clients
--// have asked for a machine readable envelope, but that work is part
--// of the task described in instruction.md.
--func writeError(w http.ResponseWriter, status int, message string) {
+ 	a.cache.MirrorBookmarkKey(r.Context(), key, fingerprint, mark.ID)
+ 	a.cache.IncrCounter(r.Context(), "bookmark_writes")
+ 	writeJSON(w, http.StatusCreated, renderBookmark(mark, false))
+diff --git a/errors.go b/errors.go
+index 583c7c5..d84f19e 100644
+--- a/errors.go
++++ b/errors.go
+@@ -66,10 +66,13 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
+ // writeError sends one failure response for the request. The trace
+ // identifier travels with the request context for log correlation.
+ func writeError(w http.ResponseWriter, r *http.Request, err *apiError) {
+-	_ = traceIDFrom(r.Context())
 -	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
--	w.WriteHeader(status)
--	fmt.Fprintln(w, message)
-+// writeError emits the one error shape every client parses:
-+// {"error":{"code","message","trace_id"}}.
-+func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
-+	writeJSON(w, status, map[string]any{
+-	w.WriteHeader(err.Status)
+-	fmt.Fprintln(w, err.Message)
++	writeJSON(w, err.Status, map[string]any{
 +		"error": map[string]any{
-+			"code":     code,
-+			"message":  message,
-+			"trace_id": traceOf(r),
++			"code":     err.Code,
++			"message":  err.Message,
++			"trace_id": traceIDFrom(r.Context()),
 +		},
 +	})
  }
  
- func (a *app) health(w http.ResponseWriter, r *http.Request) {
-@@ -54,72 +128,189 @@ func (a *app) health(w http.ResponseWriter, r *http.Request) {
- 	})
+ // writeInternal logs the underlying failure server side and answers
+diff --git a/etag.go b/etag.go
+index 0f3a5e0..36f2808 100644
+--- a/etag.go
++++ b/etag.go
+@@ -11,10 +11,10 @@ import (
+ // computeETag derives the validator for one rendered representation
+ // from the record identity and its update stamp.
+ func computeETag(entry Entry, profile clientProfile, width int) string {
+-	seed := fmt.Sprintf("%s|%d", entry.ID, entry.UpdatedAt.Unix())
++	seed := fmt.Sprintf("%s|%d|%s|%t|%d|%s",
++		entry.ID, entry.UpdatedAt.Unix(), profile.Name,
++		profile.Legacy, width, entry.Title)
+ 	sum := sha256.Sum256([]byte(seed))
+-	_ = profile
+-	_ = width
+ 	return `"` + hex.EncodeToString(sum[:12]) + `"`
  }
  
--// renderEntry produces the current v2 shape for every caller. The
--// timestamp is rendered in the operations timezone and the image is
--// always the largest rendition, whatever the client asked for.
--func renderEntry(e Entry) map[string]any {
--	opsZone := time.FixedZone("OPS", 8*60*60)
-+// clientProfile resolves the per class defaults and the legacy flag
-+// for one request. Unknown or missing classes fall back to the
-+// mobile safe defaults rather than failing.
-+type clientProfile struct {
-+	defaultLimit int
-+	defaultWidth int
-+	legacy       bool
-+}
-+
-+func profileOf(r *http.Request) clientProfile {
-+	profile := clientProfile{defaultLimit: 10, defaultWidth: 480}
-+	switch strings.ToLower(strings.TrimSpace(r.Header.Get("X-Client-Class"))) {
-+	case "desktop":
-+		profile = clientProfile{defaultLimit: 20, defaultWidth: 1280}
-+	case "native":
-+		profile = clientProfile{defaultLimit: 20, defaultWidth: 800}
-+	case "mobile":
-+		profile = clientProfile{defaultLimit: 10, defaultWidth: 480}
+diff --git a/handlers.go b/handlers.go
+index b4a0f1c..d554a1d 100644
+--- a/handlers.go
++++ b/handlers.go
+@@ -6,6 +6,7 @@ import (
+ 	"log"
+ 	"net/http"
+ 	"os"
++	"strings"
+ )
+ 
+ // app wires configuration, storage, cache, metrics and the
+@@ -52,6 +53,7 @@ func (a *app) routes() http.Handler {
+ 	mux.HandleFunc("GET /v1/entries/{id}", a.getEntry)
+ 	mux.HandleFunc("POST /v1/entries/{id}/bookmarks", a.createBookmark)
+ 	mux.HandleFunc("GET /v1/entries/{id}/bookmarks", a.listBookmarks)
++	mux.HandleFunc("/", a.fallback)
+ 	return a.chain(mux)
+ }
+ 
+@@ -64,7 +66,7 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
+ 		writeError(w, r, apiErr)
+ 		return
+ 	}
+-	offset := 0
++	var after *cursorKey
+ 	if params.Cursor != "" {
+ 		parsed, err := decodeCursor(params.Cursor)
+ 		if err != nil {
+@@ -72,26 +74,30 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
+ 				codeInvalidCursor, "cursor is not valid"))
+ 			return
+ 		}
+-		offset = parsed
++		after = &parsed
+ 	}
+ 	total, err := a.store.Count(r.Context())
+ 	if err != nil {
+ 		a.writeInternal(w, r, err)
+ 		return
+ 	}
+-	page, err := a.store.Page(r.Context(), offset, params.Limit)
++	// Fetch one extra record to learn whether another page exists
++	// without a second count query racing concurrent inserts.
++	fetched, err := a.store.ListAfter(r.Context(), after, params.Limit+1)
+ 	if err != nil {
+ 		a.writeInternal(w, r, err)
+ 		return
+ 	}
++	page := fetched
++	var nextCursor any
++	if len(fetched) > params.Limit {
++		page = fetched[:params.Limit]
++		nextCursor = encodeCursor(keyOf(page[len(page)-1]))
 +	}
-+	profile.legacy = strings.HasPrefix(strings.TrimSpace(r.Header.Get("X-Client-Version")), "1.")
-+	return profile
+ 	items := make([]map[string]any, 0, len(page))
+ 	for _, entry := range page {
+ 		items = append(items, renderEntry(entry, profile, params.Width))
+ 	}
+-	var nextCursor any
+-	if next, more := nextOffset(offset, len(page), total); more {
+-		nextCursor = encodeCursor(next)
+-	}
+ 	writeJSON(w, http.StatusOK, renderList(items, nextCursor, total))
+ }
+ 
+@@ -118,9 +124,17 @@ func (a *app) getEntry(w http.ResponseWriter, r *http.Request) {
+ 		writeError(w, r, errNotFound("entry"))
+ 		return
+ 	}
+-	etag := computeETag(entry, profile, width)
++	etag := computeETag(entry, profile, negotiateWidth(width))
+ 	setCacheHeaders(w, etag)
+-	key := detailKey(entry.ID, profile.Name, negotiateWidth(width))
++	if etagMatches(r.Header.Get("If-None-Match"), etag) {
++		w.WriteHeader(http.StatusNotModified)
++		return
++	}
++	profileKey := profile.Name
++	if profile.Legacy {
++		profileKey += "-legacy"
++	}
++	key := detailKey(entry.ID, profileKey, negotiateWidth(width))
+ 	if raw, hit := a.cache.GetDetail(r.Context(), key); hit {
+ 		a.cache.IncrCounter(r.Context(), "detail_hits")
+ 		writeRawJSON(w, http.StatusOK, raw)
+@@ -158,3 +172,33 @@ func (a *app) createEntry(w http.ResponseWriter, r *http.Request) {
+ 	a.cache.IncrCounter(r.Context(), "entry_creates")
+ 	writeJSON(w, http.StatusCreated, renderEntry(entry, profile, profile.ImageWidth))
+ }
++
++// fallback answers requests no route pattern claimed. A known path
++// with a wrong method is a 405; anything else is a 404. Both use
++// the shared error envelope.
++func (a *app) fallback(w http.ResponseWriter, r *http.Request) {
++	if knownPath(r.URL.Path) {
++		writeError(w, r, newAPIError(http.StatusMethodNotAllowed,
++			codeMethodNotAllowed, "method not allowed for this route"))
++		return
++	}
++	writeError(w, r, errNotFound("route"))
 +}
 +
-+// negotiateWidth picks the smallest rendition at least as wide as
-+// the request, or the largest rendition when the request exceeds
-+// the ladder.
-+func negotiateWidth(requested int) int {
++// knownPath reports whether a path belongs to the route table,
++// including the parameterized entry and bookmark shapes.
++func knownPath(path string) bool {
++	switch path {
++	case "/healthz", "/readyz", "/metrics", "/v1/regions", "/v1/entries":
++		return true
++	}
++	rest, ok := strings.CutPrefix(path, "/v1/entries/")
++	if !ok || rest == "" {
++		return false
++	}
++	if strings.HasSuffix(rest, "/bookmarks") {
++		id := strings.TrimSuffix(rest, "/bookmarks")
++		return id != "" && !strings.Contains(id, "/")
++	}
++	return !strings.Contains(rest, "/")
++}
+diff --git a/idempotency.go b/idempotency.go
+index e4604e7..6ff5454 100644
+--- a/idempotency.go
++++ b/idempotency.go
+@@ -70,3 +70,26 @@ func normalizeKey(raw string) string {
+ 	}
+ 	return key
+ }
++
++// execute runs fn at most once per key. The ledger lock is held
++// across the check and the store write, so concurrent retries of
++// the same key serialize: the first stores, the rest replay the
++// remembered outcome. A key reused with a different fingerprint
++// reports conflict and stores nothing.
++func (l *idempotencyLedger) execute(key, fingerprint string,
++	fn func() (Bookmark, error)) (mark Bookmark, replayed bool, conflict bool, err error) {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	if record, ok := l.records[key]; ok {
++		if record.Fingerprint != fingerprint {
++			return Bookmark{}, false, true, nil
++		}
++		return record.Bookmark.Clone(), true, false, nil
++	}
++	mark, err = fn()
++	if err != nil {
++		return Bookmark{}, false, false, err
++	}
++	l.records[key] = ledgerRecord{Fingerprint: fingerprint, Bookmark: mark.Clone()}
++	return mark, false, false, nil
++}
+diff --git a/images.go b/images.go
+index f0bea1b..b1612b3 100644
+--- a/images.go
++++ b/images.go
+@@ -16,7 +16,11 @@ func imageURL(entryID string, width int) string {
+ // width. The ladder is small enough to scan linearly, and the scan
+ // keeps the selection rule in one obvious place.
+ func negotiateWidth(requested int) int {
+-	_ = requested
 +	for _, width := range imageWidths {
 +		if width >= requested {
 +			return width
 +		}
 +	}
-+	return imageWidths[len(imageWidths)-1]
-+}
-+
-+func formatUTC(t time.Time) string {
-+	return t.UTC().Format("2006-01-02T15:04:05Z")
-+}
-+
-+// renderEntry produces the record shape for the caller's generation:
-+// v2 fields for current clients, legacy name/ts/img fields for v1.
-+func renderEntry(e Entry, profile clientProfile, requestedWidth int) map[string]any {
-+	width := negotiateWidth(requestedWidth)
-+	if profile.legacy {
-+		return map[string]any{
-+			"id":      e.ID,
-+			"name":    e.Title,
-+			"region":  e.Region,
-+			"summary": e.Summary,
-+			"ts":      e.UpdatedAt.Unix(),
-+			"img":     imageURL(e.ID, width),
-+			"tags":    e.Tags,
-+		}
-+	}
- 	return map[string]any{
- 		"id":         e.ID,
- 		"title":      e.Title,
- 		"region":     e.Region,
- 		"summary":    e.Summary,
--		"updated_at": e.UpdatedAt.In(opsZone).Format("2006-01-02T15:04:05-07:00"),
-+		"updated_at": formatUTC(e.UpdatedAt),
- 		"image": map[string]any{
--			"url":   imageURL(e.ID, 1600),
--			"width": 1600,
-+			"url":   imageURL(e.ID, width),
-+			"width": width,
- 		},
- 		"tags": e.Tags,
- 	}
+ 	return largestWidth()
  }
  
--// The cursor currently encodes a plain row offset. That reads fine on
--// a static catalog and drifts as soon as a record is inserted while
--// a client is paging.
--func encodeCursor(offset int) string {
--	return base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(offset)))
-+// The cursor encodes the canonical sort key of the last record on a
-+// page, never a row offset, so inserting a newer record while a
-+// client pages cannot shift the remaining pages.
-+type cursorKey struct {
-+	updatedUnix int64
-+	id          string
-+}
-+
-+func encodeCursor(e Entry) string {
-+	raw := fmt.Sprintf("%d|%s", e.UpdatedAt.Unix(), e.ID)
-+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
- }
- 
--func decodeCursor(raw string) (int, error) {
-+func decodeCursor(raw string) (cursorKey, error) {
- 	decoded, err := base64.RawURLEncoding.DecodeString(raw)
- 	if err != nil {
--		return 0, err
-+		return cursorKey{}, err
-+	}
-+	parts := strings.Split(string(decoded), "|")
-+	if len(parts) != 2 || parts[1] == "" {
-+		return cursorKey{}, fmt.Errorf("malformed cursor")
-+	}
-+	unix, err := strconv.ParseInt(parts[0], 10, 64)
-+	if err != nil {
-+		return cursorKey{}, err
-+	}
-+	return cursorKey{updatedUnix: unix, id: parts[1]}, nil
-+}
-+
-+// afterCursor reports whether e sorts strictly after the cursor key
-+// in canonical order (updated_at descending, id ascending).
-+func afterCursor(e Entry, key cursorKey) bool {
-+	unix := e.UpdatedAt.Unix()
-+	if unix != key.updatedUnix {
-+		return unix < key.updatedUnix
-+	}
-+	return e.ID > key.id
-+}
-+
-+// parseLimit resolves limit, with the legacy page_size alias, the
-+// class default and the hard clamp at 50.
-+func parseLimit(r *http.Request, profile clientProfile) (int, bool) {
-+	raw := r.URL.Query().Get("limit")
-+	if raw == "" && profile.legacy {
-+		raw = r.URL.Query().Get("page_size")
-+	}
-+	if raw == "" {
-+		return profile.defaultLimit, true
-+	}
-+	parsed, err := strconv.Atoi(raw)
-+	if err != nil || parsed < 1 {
-+		return 0, false
- 	}
--	return strconv.Atoi(string(decoded))
-+	if parsed > 50 {
-+		parsed = 50
-+	}
-+	return parsed, true
-+}
-+
-+// parseWidth resolves img_w, with the legacy img alias and the class
-+// default request width.
-+func parseWidth(r *http.Request, profile clientProfile) (int, bool) {
-+	raw := r.URL.Query().Get("img_w")
-+	if raw == "" && profile.legacy {
-+		raw = r.URL.Query().Get("img")
-+	}
-+	if raw == "" {
-+		return profile.defaultWidth, true
-+	}
-+	parsed, err := strconv.Atoi(raw)
-+	if err != nil || parsed < 1 {
-+		return 0, false
-+	}
-+	return parsed, true
- }
- 
- func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
--	q := r.URL.Query()
--	limit := 20
--	if raw := q.Get("limit"); raw != "" {
--		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
--			limit = parsed
--		}
-+	profile := profileOf(r)
-+	limit, ok := parseLimit(r, profile)
-+	if !ok {
-+		writeError(w, r, http.StatusBadRequest, "invalid_limit", "limit must be a positive integer")
-+		return
- 	}
--	offset := 0
--	if raw := q.Get("cursor"); raw != "" {
--		parsed, err := decodeCursor(raw)
-+	width, ok := parseWidth(r, profile)
-+	if !ok {
-+		writeError(w, r, http.StatusBadRequest, "invalid_image_width", "img_w must be a positive integer")
-+		return
-+	}
-+	all := a.store.sorted()
-+	start := 0
-+	if raw := r.URL.Query().Get("cursor"); raw != "" {
-+		key, err := decodeCursor(raw)
- 		if err != nil {
--			writeError(w, http.StatusBadRequest, "bad cursor")
-+			writeError(w, r, http.StatusBadRequest, "invalid_cursor", "cursor is malformed or tampered")
- 			return
+diff --git a/middleware.go b/middleware.go
+index 8043abf..c251cd3 100644
+--- a/middleware.go
++++ b/middleware.go
+@@ -64,6 +64,7 @@ func (a *app) traceMiddleware(next http.Handler) http.Handler {
+ 			traceID = newTraceID()
  		}
--		offset = parsed
--	}
--	all := a.store.sorted()
--	if offset > len(all) {
--		offset = len(all)
-+		start = len(all)
-+		for i, e := range all {
-+			if afterCursor(e, key) {
-+				start = i
-+				break
-+			}
-+		}
- 	}
--	end := offset + limit
-+	end := start + limit
- 	if end > len(all) {
- 		end = len(all)
- 	}
- 	items := []map[string]any{}
--	for _, e := range all[offset:end] {
--		items = append(items, renderEntry(e))
-+	for _, e := range all[start:end] {
-+		items = append(items, renderEntry(e, profile, width))
- 	}
- 	var next any
- 	if end < len(all) {
--		next = encodeCursor(end)
-+		next = encodeCursor(all[end-1])
- 	}
- 	writeJSON(w, http.StatusOK, map[string]any{
- 		"items":       items,
-@@ -129,13 +320,36 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
+ 		ctx := context.WithValue(r.Context(), traceContextKey, traceID)
++		w.Header().Set(headerTraceID, traceID)
+ 		next.ServeHTTP(w, r.WithContext(ctx))
  	})
  }
- 
-+// entryETag fingerprints one rendered representation, so legacy and
-+// current renderings of the same record never share a tag.
-+func entryETag(e Entry, profile clientProfile, requestedWidth int) string {
-+	generation := "v2"
-+	if profile.legacy {
-+		generation = "v1"
-+	}
-+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%d", e.ID, e.UpdatedAt.Unix(), generation, negotiateWidth(requestedWidth))))
-+	return `"` + hex.EncodeToString(sum[:8]) + `"`
-+}
-+
- func (a *app) getEntry(w http.ResponseWriter, r *http.Request) {
--	e, ok := a.store.byID(r.PathValue("id"))
-+	profile := profileOf(r)
-+	width, ok := parseWidth(r, profile)
- 	if !ok {
--		writeError(w, http.StatusNotFound, "entry not found")
-+		writeError(w, r, http.StatusBadRequest, "invalid_image_width", "img_w must be a positive integer")
- 		return
- 	}
--	writeJSON(w, http.StatusOK, renderEntry(e))
-+	e, found := a.store.byID(r.PathValue("id"))
-+	if !found {
-+		writeError(w, r, http.StatusNotFound, "not_found", "entry not found")
-+		return
-+	}
-+	etag := entryETag(e, profile, width)
-+	w.Header().Set("ETag", etag)
-+	if match := strings.TrimSpace(r.Header.Get("If-None-Match")); match == etag || match == "*" {
-+		w.WriteHeader(http.StatusNotModified)
-+		return
-+	}
-+	writeJSON(w, http.StatusOK, renderEntry(e, profile, width))
- }
- 
- type createEntryRequest struct {
-@@ -144,17 +358,18 @@ type createEntryRequest struct {
- }
- 
- func (a *app) createEntry(w http.ResponseWriter, r *http.Request) {
-+	profile := profileOf(r)
- 	var req createEntryRequest
- 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Title) == "" {
--		writeError(w, http.StatusBadRequest, "title is required")
-+		writeError(w, r, http.StatusBadRequest, "validation_failed", "title is required")
- 		return
- 	}
--	region := req.Region
-+	region := strings.TrimSpace(req.Region)
- 	if region == "" {
- 		region = "old-town"
- 	}
- 	e := a.store.create(strings.TrimSpace(req.Title), region)
--	writeJSON(w, http.StatusCreated, renderEntry(e))
-+	writeJSON(w, http.StatusCreated, renderEntry(e, profile, profile.defaultWidth))
- }
- 
- type bookmarkRequest struct {
-@@ -163,38 +378,49 @@ type bookmarkRequest struct {
- }
- 
- func renderBookmark(b Bookmark, replayed bool) map[string]any {
--	opsZone := time.FixedZone("OPS", 8*60*60)
- 	return map[string]any{
- 		"bookmark_id": b.ID,
- 		"entry_id":    b.EntryID,
- 		"user_ref":    b.UserRef,
- 		"note":        b.Note,
--		"created_at":  b.CreatedAt.In(opsZone).Format("2006-01-02T15:04:05-07:00"),
-+		"created_at":  formatUTC(b.CreatedAt),
- 		"replayed":    replayed,
- 	}
- }
- 
- func (a *app) createBookmark(w http.ResponseWriter, r *http.Request) {
- 	entryID := r.PathValue("id")
-+	key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
-+	if key == "" {
-+		writeError(w, r, http.StatusBadRequest, "missing_idempotency_key", "Idempotency-Key header is required")
-+		return
-+	}
- 	if _, ok := a.store.byID(entryID); !ok {
--		writeError(w, http.StatusNotFound, "entry not found")
-+		writeError(w, r, http.StatusNotFound, "not_found", "entry not found")
- 		return
- 	}
- 	var req bookmarkRequest
- 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.UserRef) == "" {
--		writeError(w, http.StatusBadRequest, "user_ref is required")
-+		writeError(w, r, http.StatusBadRequest, "validation_failed", "user_ref is required")
-+		return
-+	}
-+	b, replayed, conflict := a.store.addBookmark(entryID, strings.TrimSpace(req.UserRef), req.Note, key)
-+	if conflict {
-+		writeError(w, r, http.StatusConflict, "idempotency_conflict", "Idempotency-Key was already used with a different request")
-+		return
-+	}
-+	if replayed {
-+		w.Header().Set("Idempotency-Replayed", "true")
-+		writeJSON(w, http.StatusOK, renderBookmark(b, true))
- 		return
- 	}
--	// The Idempotency-Key header is read so the route shape matches
--	// the contract, but nothing deduplicates on it yet.
--	b := a.store.addBookmark(entryID, strings.TrimSpace(req.UserRef), req.Note, r.Header.Get("Idempotency-Key"))
- 	writeJSON(w, http.StatusCreated, renderBookmark(b, false))
- }
- 
- func (a *app) listBookmarks(w http.ResponseWriter, r *http.Request) {
- 	entryID := r.PathValue("id")
- 	if _, ok := a.store.byID(entryID); !ok {
--		writeError(w, http.StatusNotFound, "entry not found")
-+		writeError(w, r, http.StatusNotFound, "not_found", "entry not found")
- 		return
- 	}
- 	marks := a.store.bookmarksFor(entryID)
-diff --git a/store.go b/store.go
-index bbd32a2..76cf570 100644
---- a/store.go
-+++ b/store.go
-@@ -1,6 +1,8 @@
+diff --git a/pagination.go b/pagination.go
+index dd36bf5..d18a24d 100644
+--- a/pagination.go
++++ b/pagination.go
+@@ -1,57 +1,80 @@
  package main
  
  import (
 +	"crypto/sha256"
+ 	"encoding/base64"
 +	"encoding/hex"
- 	"fmt"
- 	"sort"
- 	"sync"
-@@ -14,14 +16,24 @@ type store struct {
- 	mu        sync.Mutex
- 	entries   []Entry
- 	bookmarks []Bookmark
-+	byKey     map[string]idempotencyRecord
- 	nextSeq   int
- 	nextMark  int
- 	inserts   int
+ 	"errors"
++	"fmt"
+ 	"strconv"
++	"strings"
++	"time"
+ )
+ 
+ // errInvalidCursor marks cursor values the service cannot honor.
+ // Handlers translate it into the client facing error shape.
+ var errInvalidCursor = errors.New("invalid cursor")
+ 
+-// encodeCursor serializes a paging position into the opaque token
+-// clients echo back on the next request. Clients must treat the
+-// value as opaque; its layout is a server implementation detail.
+-func encodeCursor(offset int) string {
+-	return base64.RawURLEncoding.EncodeToString([]byte(strconv.Itoa(offset)))
++// cursorKey is the sort position a cursor points at: the canonical
++// ordering key of the last record a page returned. Following pages
++// ask for records strictly after this key, so records inserted
++// ahead of the position never shift the remaining pages.
++type cursorKey struct {
++	UpdatedAt time.Time
++	ID        string
  }
  
-+// idempotencyRecord remembers the first request seen for one
-+// Idempotency-Key: a fingerprint of entry plus body, and the bookmark
-+// that request created, so retries replay instead of duplicating.
-+type idempotencyRecord struct {
-+	fingerprint string
-+	bookmark    Bookmark
+-// decodeCursor parses a client supplied token back into a paging
+-// position. Malformed values are rejected rather than guessed at.
+-func decodeCursor(raw string) (int, error) {
++// cursorSalt separates cursor checksums from other hashes the
++// service computes. It is an integrity tag, not a secret: cursors
++// carry no private data, the tag only detects tampering and
++// truncation before a position is trusted.
++const cursorSalt = "entries-cursor-v1"
++
++func cursorChecksum(payload string) string {
++	sum := sha256.Sum256([]byte(cursorSalt + "|" + payload))
++	return hex.EncodeToString(sum[:8])
 +}
 +
- func newStore() *store {
- 	return &store{
- 		entries:  seedEntries(),
-+		byKey:    make(map[string]idempotencyRecord),
- 		nextSeq:  241,
- 		nextMark: 1,
++// encodeCursor serializes a sort position into the opaque token
++// clients echo back on the next request.
++func encodeCursor(key cursorKey) string {
++	payload := fmt.Sprintf("v1|%d|%s", key.UpdatedAt.Unix(), key.ID)
++	token := payload + "|" + cursorChecksum(payload)
++	return base64.RawURLEncoding.EncodeToString([]byte(token))
++}
++
++// decodeCursor parses and integrity checks a client supplied
++// token. Anything malformed, truncated or tampered is rejected.
++func decodeCursor(raw string) (cursorKey, error) {
+ 	decoded, err := base64.RawURLEncoding.DecodeString(raw)
+ 	if err != nil {
+-		return 0, errInvalidCursor
++		return cursorKey{}, errInvalidCursor
  	}
-@@ -78,12 +90,26 @@ func (s *store) create(title, region string) Entry {
- 	return e
+-	offset, err := strconv.Atoi(string(decoded))
+-	if err != nil || offset < 0 {
+-		return 0, errInvalidCursor
++	parts := strings.Split(string(decoded), "|")
++	if len(parts) != 4 || parts[0] != "v1" {
++		return cursorKey{}, errInvalidCursor
+ 	}
+-	return offset, nil
+-}
+-
+-// pageWindow slices one page out of a canonically ordered catalog,
+-// clamping both ends so callers can pass unchecked offsets.
+-func pageWindow(all []Entry, offset, limit int) []Entry {
+-	if offset < 0 {
+-		offset = 0
+-	}
+-	if offset > len(all) {
+-		offset = len(all)
++	payload := strings.Join(parts[:3], "|")
++	if parts[3] != cursorChecksum(payload) {
++		return cursorKey{}, errInvalidCursor
+ 	}
+-	end := offset + limit
+-	if end > len(all) || end < offset {
+-		end = len(all)
++	unix, err := strconv.ParseInt(parts[1], 10, 64)
++	if err != nil || parts[2] == "" {
++		return cursorKey{}, errInvalidCursor
+ 	}
+-	out := make([]Entry, end-offset)
+-	copy(out, all[offset:end])
+-	return out
++	return cursorKey{UpdatedAt: time.Unix(unix, 0).UTC(), ID: parts[2]}, nil
  }
  
--// addBookmark appends a bookmark. Callers pass the client supplied
--// idempotency key through, but the current build does not look at it,
--// so a weak network retry stores a second copy.
--func (s *store) addBookmark(entryID, userRef, note, idempotencyKey string) Bookmark {
-+func bookmarkFingerprint(entryID, userRef, note string) string {
-+	sum := sha256.Sum256([]byte(entryID + "\x00" + userRef + "\x00" + note))
-+	return hex.EncodeToString(sum[:])
+-// nextOffset reports the position a follow up page starts from and
+-// whether any records remain beyond the current window.
+-func nextOffset(offset, returned, total int) (int, bool) {
+-	next := offset + returned
+-	return next, next < total
++// keyOf extracts the sort position of one record.
++func keyOf(entry Entry) cursorKey {
++	return cursorKey{UpdatedAt: entry.UpdatedAt, ID: entry.ID}
 +}
 +
-+// addBookmark stores a bookmark under its idempotency key. The whole
-+// check and insert runs under one lock, so concurrent retries of the
-+// same key still produce exactly one bookmark. It reports whether
-+// the call was a replay of an earlier identical request, and whether
-+// the key was already spent on a different request.
-+func (s *store) addBookmark(entryID, userRef, note, key string) (bookmark Bookmark, replayed bool, conflict bool) {
- 	s.mu.Lock()
- 	defer s.mu.Unlock()
-+	fingerprint := bookmarkFingerprint(entryID, userRef, note)
-+	if prior, seen := s.byKey[key]; seen {
-+		if prior.fingerprint != fingerprint {
-+			return Bookmark{}, false, true
-+		}
-+		return prior.bookmark, true, false
++// afterKey reports whether a record sorts strictly after a cursor
++// position in canonical order.
++func afterKey(entry Entry, key cursorKey) bool {
++	if !entry.UpdatedAt.Equal(key.UpdatedAt) {
++		return entry.UpdatedAt.Before(key.UpdatedAt)
 +	}
- 	b := Bookmark{
- 		ID:        fmt.Sprintf("b-%04d", s.nextMark),
- 		EntryID:   entryID,
-@@ -93,7 +119,8 @@ func (s *store) addBookmark(entryID, userRef, note, idempotencyKey string) Bookm
- 	}
- 	s.nextMark++
- 	s.bookmarks = append(s.bookmarks, b)
--	return b
-+	s.byKey[key] = idempotencyRecord{fingerprint: fingerprint, bookmark: b}
-+	return b, false, false
++	return entry.ID > key.ID
+ }
+diff --git a/pgstore.go b/pgstore.go
+index f6f9c29..cbb1f97 100644
+--- a/pgstore.go
++++ b/pgstore.go
+@@ -52,6 +52,10 @@ var schemaStatements = []string{
+ 	)`,
+ 	`CREATE INDEX IF NOT EXISTS idempotency_keys_key_idx
+ 		ON idempotency_keys (key)`,
++	`DELETE FROM idempotency_keys a USING idempotency_keys b
++		WHERE a.key = b.key AND a.ctid > b.ctid`,
++	`CREATE UNIQUE INDEX IF NOT EXISTS idempotency_keys_unique_idx
++		ON idempotency_keys (key)`,
+ 	`CREATE TABLE IF NOT EXISTS service_state (
+ 		name text PRIMARY KEY,
+ 		value bigint NOT NULL
+@@ -201,17 +205,24 @@ func (s *pgStore) Sorted(ctx context.Context) ([]Entry, error) {
+ 		`SELECT `+entryColumns+` FROM entries ORDER BY updated_at DESC, id ASC`)
  }
  
- func (s *store) bookmarksFor(entryID string) []Bookmark {
+-// Page returns one window of the canonical order.
+-func (s *pgStore) Page(ctx context.Context, offset, limit int) ([]Entry, error) {
+-	if offset < 0 {
+-		offset = 0
+-	}
++// ListAfter returns up to limit records strictly after a cursor
++// position, using the canonical ordering index. The row comparison
++// mirrors canonicalLess: earlier update stamp, or the same stamp
++// with a greater identifier.
++func (s *pgStore) ListAfter(ctx context.Context, after *cursorKey, limit int) ([]Entry, error) {
+ 	if limit < 0 {
+ 		limit = 0
+ 	}
++	if after == nil {
++		return s.queryEntries(ctx,
++			`SELECT `+entryColumns+` FROM entries
++			 ORDER BY updated_at DESC, id ASC LIMIT $1`, limit)
++	}
+ 	return s.queryEntries(ctx,
+ 		`SELECT `+entryColumns+` FROM entries
+-		 ORDER BY updated_at DESC, id ASC LIMIT $1 OFFSET $2`, limit, offset)
++		 WHERE updated_at < $1 OR (updated_at = $1 AND id > $2)
++		 ORDER BY updated_at DESC, id ASC LIMIT $3`,
++		after.UpdatedAt, after.ID, limit)
+ }
+ 
+ func (s *pgStore) ByID(ctx context.Context, id string) (Entry, bool, error) {
+diff --git a/render.go b/render.go
+index 5aa7cc7..28cb659 100644
+--- a/render.go
++++ b/render.go
+@@ -2,19 +2,29 @@ package main
+ 
+ import "time"
+ 
+-// opsZone is the operations timezone the service renders timestamps
+-// in for the on call rotation that reviews the catalog each morning.
+-var opsZone = time.FixedZone("OPS", 8*60*60)
+-
+-// formatStamp renders one timestamp for API payloads.
++// formatStamp renders one timestamp for API payloads: UTC, RFC 3339
++// form, second precision, on every client class.
+ func formatStamp(t time.Time) string {
+-	return t.In(opsZone).Format("2006-01-02T15:04:05-07:00")
++	return t.UTC().Format("2006-01-02T15:04:05Z")
+ }
+ 
+-// renderEntry produces the current record shape: identifier, title,
+-// region, summary, update stamp, negotiated image object and tags.
++// renderEntry produces the record shape for the requesting profile.
++// Current clients receive title, updated_at and the image object;
++// legacy builds receive name, epoch ts and the image URL string,
++// and none of the current field names.
+ func renderEntry(entry Entry, profile clientProfile, requestedWidth int) map[string]any {
+ 	width := negotiateWidth(requestedWidth)
++	if profile.Legacy {
++		return map[string]any{
++			"id":      entry.ID,
++			"name":    entry.Title,
++			"region":  entry.Region,
++			"summary": entry.Summary,
++			"ts":      entry.UpdatedAt.Unix(),
++			"img":     imageURL(entry.ID, width),
++			"tags":    entry.Tags,
++		}
++	}
+ 	return map[string]any{
+ 		"id":         entry.ID,
+ 		"title":      entry.Title,
+diff --git a/store.go b/store.go
+index 434d136..f2c5b3f 100644
+--- a/store.go
++++ b/store.go
+@@ -15,7 +15,7 @@ type entryStore interface {
+ 	Backend() string
+ 	Count(ctx context.Context) (int, error)
+ 	Sorted(ctx context.Context) ([]Entry, error)
+-	Page(ctx context.Context, offset, limit int) ([]Entry, error)
++	ListAfter(ctx context.Context, after *cursorKey, limit int) ([]Entry, error)
+ 	ByID(ctx context.Context, id string) (Entry, bool, error)
+ 	Create(ctx context.Context, title, region string) (Entry, error)
+ 	Bookmarks(ctx context.Context, entryID string) ([]Bookmark, error)
+@@ -79,13 +79,24 @@ func (s *memoryStore) sortedLocked() []Entry {
+ 	return out
+ }
+ 
+-// Page returns the window starting at offset in canonical order.
+-func (s *memoryStore) Page(ctx context.Context, offset, limit int) ([]Entry, error) {
++// ListAfter returns up to limit records strictly after a cursor
++// position in canonical order. A nil position starts at the top.
++func (s *memoryStore) ListAfter(ctx context.Context, after *cursorKey, limit int) ([]Entry, error) {
+ 	all, err := s.Sorted(ctx)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	return pageWindow(all, offset, limit), nil
++	out := []Entry{}
++	for _, entry := range all {
++		if after != nil && !afterKey(entry, *after) {
++			continue
++		}
++		out = append(out, entry)
++		if len(out) == limit {
++			break
++		}
++	}
++	return out, nil
+ }
+ 
+ func (s *memoryStore) ByID(ctx context.Context, id string) (Entry, bool, error) {
+diff --git a/validation.go b/validation.go
+index a4e2805..0760741 100644
+--- a/validation.go
++++ b/validation.go
+@@ -29,16 +29,35 @@ func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError
+ 		Width:  profile.ImageWidth,
+ 		Cursor: q.Get("cursor"),
+ 	}
+-	if raw := q.Get("limit"); raw != "" {
+-		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+-			params.Limit = parsed
++	limitRaw := q.Get("limit")
++	widthRaw := q.Get("img_w")
++	if profile.Legacy {
++		if limitRaw == "" {
++			limitRaw = q.Get("page_size")
++		}
++		if widthRaw == "" {
++			widthRaw = q.Get("img")
+ 		}
+ 	}
+-	if raw := q.Get("img_w"); raw != "" {
+-		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+-			params.Width = parsed
++	if limitRaw != "" {
++		parsed, err := strconv.Atoi(limitRaw)
++		if err != nil || parsed < 1 {
++			return params, newAPIError(http.StatusBadRequest,
++				codeInvalidLimit, "limit must be a positive integer")
++		}
++		params.Limit = parsed
++		if params.Limit > maxPageSize {
++			params.Limit = maxPageSize
+ 		}
+ 	}
++	if widthRaw != "" {
++		parsed, err := strconv.Atoi(widthRaw)
++		if err != nil || parsed < 1 {
++			return params, newAPIError(http.StatusBadRequest,
++				codeInvalidImageW, "img_w must be a positive integer")
++		}
++		params.Width = parsed
++	}
+ 	return params, nil
+ }
+ 
+@@ -46,10 +65,17 @@ func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError
+ // from the img_w parameter and the profile default.
+ func parseDetailWidth(q url.Values, profile clientProfile) (int, *apiError) {
+ 	width := profile.ImageWidth
+-	if raw := q.Get("img_w"); raw != "" {
+-		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+-			width = parsed
++	raw := q.Get("img_w")
++	if raw == "" && profile.Legacy {
++		raw = q.Get("img")
++	}
++	if raw != "" {
++		parsed, err := strconv.Atoi(raw)
++		if err != nil || parsed < 1 {
++			return width, newAPIError(http.StatusBadRequest,
++				codeInvalidImageW, "img_w must be a positive integer")
+ 		}
++		width = parsed
+ 	}
+ 	return width, nil
+ }

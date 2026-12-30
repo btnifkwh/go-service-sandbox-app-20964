@@ -11,9 +11,37 @@ record identifiers.
 
 Run it with `go run .` inside `workspace/` (HOST and PORT come from
 the environment, PORT=0 binds an ephemeral port and the first stdout
-line reports `listening <addr>`), or build the container described in
-the README. The client fixtures in `workspace/fixtures/clients.json`
-describe the classes the verifier simulates.
+line reports `listening <addr>`), or build the containers described
+in the README. The client fixtures in `workspace/fixtures/clients.json`
+describe the classes the verifier simulates. This is version 3.0.0
+of the package.
+
+## Runtime, storage and cache
+
+The service is a Go 1.23 module with two pinned third party drivers
+declared in `workspace/go.mod` and locked in `workspace/go.sum`: the
+pgx Postgres driver (`github.com/jackc/pgx/v5`) and the go-redis
+client (`github.com/redis/go-redis/v9`). When `DATABASE_URL` is set,
+records and bookmarks live in Postgres: the service migrates its
+schema, seeds the 240 record catalog when the table is empty, and
+serves every route from that store. When `REDIS_URL` is set, rendered
+detail payloads, activity counters and a mirror of bookmark keys
+live in Redis. With neither variable set, the same routes serve the
+seeded in memory catalog, which is the shape local runs and the
+behavior verifier use. `RESET_ON_START=1` truncates the tables and
+flushes the service cache keys before seeding, so a verification run
+replays from a known state.
+
+`docker-compose.yml` runs five services on one internal network:
+`db` (postgres:16.4-alpine, schema in `db/init/`), `cache`
+(redis:7.2-alpine), `api` and `solve` (the workspace service wired
+to both), and `verify` (the audit pipeline, which also exercises the
+repaired variants against the real database and cache containers).
+`GET /readyz` reports which store and cache backends are wired and
+whether they answer; `GET /metrics` exposes request counters and
+latency buckets; `GET /v1/regions` aggregates the catalog by region.
+The repair must keep the Postgres and Redis paths working, not only
+the in memory path: the same contract below holds on every backend.
 
 ## Catalog and ordering
 
@@ -129,4 +157,8 @@ contract checks, regression checks and per client interaction flows,
 writing a deterministic `contract_report.json`. It exits 0 only when
 every check passes. The shipped workspace fails it; a correct repair
 passes it, and so does any other implementation that honors this
-contract, whatever its internals.
+contract, whatever its internals. `sh audit/verify_all.sh` runs the
+whole pipeline: structure, checksum manifest, compliance and SPDX
+scan, the baseline, reference, alternative and negative control
+variants, and, under `docker compose run --rm verify`, the live
+Postgres and Redis integration run.

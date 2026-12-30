@@ -1,2 +1,5 @@
 .git
 contract_report.json
+__pycache__
+*.pyc
+.ruff_cache

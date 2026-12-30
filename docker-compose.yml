@@ -1,36 +1,109 @@
-# Offline container path with clean teardown:
+# Container path with clean teardown:
 #   docker compose build
 #   docker compose run --rm verify
 #   docker compose down -v --remove-orphans
-# The verify service runs with no network. The app service serves the
-# initial workspace on port 8080 for manual exploration. Both stages
-# are golang:1.22-alpine with sh and go on PATH, so either container
-# can run sh audit/verify_all.sh offline; /tmp is a tmpfs for the
-# audit scratch directory and Go build cache.
+# All services share one internal network. The verify service runs
+# the full audit pipeline and, with REQUIRE_LIVE_INFRA=1, also
+# exercises the reference repair against the real Postgres and
+# Redis containers over that network.
 services:
-  app:
+  db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: entries
+      POSTGRES_USER: entries
+      POSTGRES_PASSWORD: entries
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - entries_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U entries -d entries"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    networks:
+      - entries_internal
+
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    networks:
+      - entries_internal
+
+  api:
     build:
       context: .
       target: runtime
-    image: go-service-sandbox-app:1.0.0
-    ports:
-      - "8080:8080"
-    read_only: true
-    tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    cpus: 2.0
-    mem_limit: 4g
+    image: go-service-sandbox-app:3.0.0
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      DATABASE_URL: postgres://entries:entries@db:5432/entries?sslmode=disable
+      REDIS_URL: redis://cache:6379/0
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 4s
+      retries: 15
+    networks:
+      - entries_internal
+
+  solve:
+    build:
+      context: .
+      target: runtime
+    image: go-service-sandbox-app:3.0.0
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      DATABASE_URL: postgres://entries:entries@db:5432/entries?sslmode=disable
+      REDIS_URL: redis://cache:6379/0
+    networks:
+      - entries_internal
+
   verify:
     build:
       context: .
       target: verify
-    image: go-service-sandbox-app-verify:1.0.0
-    network_mode: none
-    tmpfs:
-      - /tmp
-    cpus: 2.0
-    mem_limit: 4g
+    image: go-service-sandbox-app-verify:3.0.0
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    environment:
+      DATABASE_URL: postgres://entries:entries@db:5432/entries?sslmode=disable
+      REDIS_URL: redis://cache:6379/0
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
+    command: ["sh", "audit/verify_all.sh"]
+    networks:
+      - entries_internal
+
+volumes:
+  entries_pgdata:
+
+networks:
+  entries_internal:
+    driver: bridge
+    internal: true

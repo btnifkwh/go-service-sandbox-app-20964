@@ -1,11 +1,39 @@
-OK workspace/go.mod has no require directives
-OK verifier/go.mod has no require directives
-OK workspace dependency graph is standard library plus its own module
-OK verifier dependency graph is standard library plus its own module
-OK pinned base image golang:1.22-alpine
-OK pinned base image golang:1.22-alpine
-OK pinned base image golang:1.22-alpine
-OK LICENSE present (MIT)
-OK LICENSE_AND_PROVENANCE.md present
-OK spdx inventory written (spdx_inventory.txt)
-compliance scan: PASS (zero third party dependencies, zero copyleft dependencies)
+OK workspace/go.mod requires real driver github.com/jackc/pgx/v5
+OK workspace/go.mod requires real driver github.com/redis/go-redis/v9
+OK workspace/go.sum lock file present
+OK SPDX inventory covers 16 Go modules, zero copyleft
+OK verifier module has no third party requires
+OK pinned base image golang:1.23.4-alpine3.21
+OK pinned base image golang:1.23.4-alpine3.21
+OK pinned base image golang:1.23.4-alpine3.21
+OK pinned base image golang:1.23.4-alpine3.21
+OK Dockerfile does not package verifier
+OK Dockerfile does not package solution
+OK Dockerfile does not package audit
+OK Dockerfile does not package checkpoints
+OK Dockerfile does not package tests
+OK Dockerfile does not package . .
+OK Dockerfile installs pinned drivers into module cache
+OK compose network is internal
+OK verify service is not network isolated
+OK compose service present: db
+OK compose service present: cache
+OK compose service present: api
+OK compose service present: solve
+OK compose service present: verify
+OK compose pins postgres:16.4-alpine
+OK compose pins redis:7.2-alpine
+OK compose verify runs the live infrastructure check
+OK no .gitignore in the sealed package
+OK no fake trial artifact model_trial.py
+OK no fake trial artifact model_trial_log.jsonl
+OK no fake trial artifact model_trial_report.md
+OK no fake trial artifact trace.jsonl
+OK zero duplicate files
+OK text scan clean across 68 files
+OK starter modules 21 >= 12
+OK starter source bytes 69117 >= 53248
+OK duplicate line rate 0.1609 <= 0.20
+OK zero orphan modules
+OK zero spoiler comments
+compliance scan: PASS

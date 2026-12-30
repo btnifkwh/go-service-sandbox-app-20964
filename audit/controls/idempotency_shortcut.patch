@@ -1,12 +1,13 @@
-diff --git a/store.go b/store.go
-index 76cf570..aa389ad 100644
---- a/store.go
-+++ b/store.go
-@@ -103,6 +103,7 @@ func bookmarkFingerprint(entryID, userRef, note string) string {
- func (s *store) addBookmark(entryID, userRef, note, key string) (bookmark Bookmark, replayed bool, conflict bool) {
- 	s.mu.Lock()
- 	defer s.mu.Unlock()
-+	key = fmt.Sprintf("%s#%d", key, s.nextMark) // control: key salted per call, retries duplicate
- 	fingerprint := bookmarkFingerprint(entryID, userRef, note)
- 	if prior, seen := s.byKey[key]; seen {
- 		if prior.fingerprint != fingerprint {
+diff --git a/idempotency.go b/idempotency.go
+index 6ff5454..4f06d87 100644
+--- a/idempotency.go
++++ b/idempotency.go
+@@ -80,7 +80,7 @@ func (l *idempotencyLedger) execute(key, fingerprint string,
+ 	fn func() (Bookmark, error)) (mark Bookmark, replayed bool, conflict bool, err error) {
+ 	l.mu.Lock()
+ 	defer l.mu.Unlock()
+-	if record, ok := l.records[key]; ok {
++	if record, ok := l.records[key]; ok && false {
+ 		if record.Fingerprint != fingerprint {
+ 			return Bookmark{}, false, true, nil
+ 		}
