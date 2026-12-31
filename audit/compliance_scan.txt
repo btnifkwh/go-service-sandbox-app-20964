@@ -60,9 +60,9 @@ OK dockerignore excludes tests/
 OK dockerignore excludes verification/
 OK no .gitignore in the sealed package
 OK no fake trial script model_trial.py
-OK host evidence 1/5
+OK host evidence 5/5
 OK zero duplicate files
-OK text scan clean across 71 files
+OK text scan clean across 75 files
 OK starter modules 21 >= 12
 OK starter source bytes 67443 >= 53248
 OK duplicate line rate 0.1616 <= 0.20
