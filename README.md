@@ -73,9 +73,9 @@ sh verifier/run_verifier.sh /tmp/entries-fixed
 ```
 
 `solution/solve.sh` applies `solution/reference.patch` to a
-workspace copy. `solution/alt_impl/apply_alt_impl.sh` applies
-`solution/alt_impl.patch`, the alternative implementation, the same
-way. Application is idempotent and converts between the two
+workspace copy by default, and `ALT=1 sh solution/solve.sh`
+applies `solution/alt_impl.patch`, the alternative implementation,
+the same way. Application is idempotent and converts between the two
 repairs. Neither script touches the shipped `workspace/` unless
 you point it there.
 

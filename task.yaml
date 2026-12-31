@@ -35,6 +35,7 @@ solution:
   reference_patch: solution/reference.patch
   alt_impl_entrypoint: solution/alt_impl/apply_alt_impl.sh
   alt_impl_patch: solution/alt_impl.patch
+  alt_env: ALT=1
   patch_applier: solution/apply_patch.py
 verifier:
   runner: verifier/run_verifier.sh
