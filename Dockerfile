@@ -15,7 +15,7 @@ RUN cd workspace && go mod download && go mod verify
 # service source and nothing else from the package.
 FROM golang:1.23.4-alpine3.21 AS build
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local \
-    GOCACHE=/tmp/gocache GOPATH=/tmp/gopath GOMODCACHE=/opt/gomodcache HOME=/tmp
+    GOCACHE=/opt/gocache GOPATH=/tmp/gopath GOMODCACHE=/opt/gomodcache HOME=/tmp
 WORKDIR /src
 COPY --from=deps /opt/gomodcache /opt/gomodcache
 COPY workspace ./workspace
@@ -31,10 +31,11 @@ RUN mkdir -p /out && cd workspace && \
 # effect in the live api.
 FROM golang:1.23.4-alpine3.21 AS runtime
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local \
-    GOCACHE=/tmp/gocache GOPATH=/tmp/gopath GOMODCACHE=/opt/gomodcache \
+    GOCACHE=/opt/gocache GOPATH=/tmp/gopath GOMODCACHE=/opt/gomodcache \
     HOME=/tmp HOST=0.0.0.0 PORT=8080
 WORKDIR /workspace
 COPY --from=deps /opt/gomodcache /opt/gomodcache
+COPY --from=build /opt/gocache /opt/gocache
 COPY workspace ./workspace
 COPY --from=build /out/entriesd /entriesd
 EXPOSE 8080
@@ -47,8 +48,9 @@ CMD ["/entriesd"]
 FROM golang:1.23.4-alpine3.21 AS verify
 RUN apk add --no-cache python3
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local \
-    GOCACHE=/tmp/gocache GOPATH=/tmp/gopath GOMODCACHE=/opt/gomodcache \
+    GOCACHE=/opt/gocache GOPATH=/tmp/gopath GOMODCACHE=/opt/gomodcache \
     HOME=/tmp PYTHONDONTWRITEBYTECODE=1
 WORKDIR /workspace
 COPY --from=deps /opt/gomodcache /opt/gomodcache
+COPY --from=build /opt/gocache /opt/gocache
 CMD ["python3", "--version"]

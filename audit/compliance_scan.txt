@@ -42,6 +42,15 @@ OK compose verify has no meta script compose_verify
 OK compose verify has no meta script run_matrix
 OK compose api mounts staged workspace read only
 OK compose api compiles the mounted workspace
+OK compose solve mounts only workspace and instruction
+OK compose solve isolated from verifier
+OK compose solve isolated from solution
+OK compose solve isolated from audit
+OK compose solve isolated from checkpoints
+OK compose solve isolated from milestones
+OK compose solve isolated from tests
+OK compose solve isolated from verification
+OK compose api healthcheck allows staged compile
 OK dockerignore excludes verifier/
 OK dockerignore excludes solution/
 OK dockerignore excludes audit/

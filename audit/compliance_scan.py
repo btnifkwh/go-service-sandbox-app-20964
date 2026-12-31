@@ -191,6 +191,19 @@ def scan_containers(scan):
                "compose api mounts staged workspace read only")
     scan.check("/tmp/api_build" in api_section,
                "compose api compiles the mounted workspace")
+    solve_section = compose.split("  solve:", 1)[-1].split(
+        "  verify:", 1)[0]
+    scan.check("./workspace:/workspace/workspace" in solve_section
+               and "./instruction.md:/workspace/instruction.md:ro"
+               in solve_section,
+               "compose solve mounts only workspace and instruction")
+    for forbidden in ("verifier", "solution", "audit",
+                      "checkpoints", "milestones", "tests",
+                      "verification"):
+        scan.check(forbidden not in solve_section,
+                   "compose solve isolated from " + forbidden)
+    scan.check("start_period: 60s" in api_section,
+               "compose api healthcheck allows staged compile")
     dockerignore = read(".dockerignore")
     for excluded in ("verifier/", "solution/", "audit/",
                      "checkpoints/", "milestones/", "tests/",
