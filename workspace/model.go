@@ -108,19 +108,6 @@ func entryID(seq int) string { return fmt.Sprintf("e-%04d", seq) }
 // bookmarkID formats the sequential identifier for a bookmark.
 func bookmarkID(seq int) string { return fmt.Sprintf("b-%04d", seq) }
 
-// parseEntrySeq extracts the numeric position from an identifier of
-// the seeded form. Records outside that form report ok=false.
-func parseEntrySeq(id string) (int, bool) {
-	var seq int
-	if _, err := fmt.Sscanf(id, "e-%04d", &seq); err != nil {
-		return 0, false
-	}
-	if entryID(seq) != id {
-		return 0, false
-	}
-	return seq, true
-}
-
 // virtualNow is the deterministic clock for the seeded catalog.
 // Every fixture timestamp derives from it, so two cold starts serve
 // identical payloads and report hashes reproduce.

@@ -17,20 +17,5 @@ func negotiateWidth(requested int) int {
 	return largestWidth()
 }
 
-// renditionSet describes the ladder for diagnostics and for clients
-// that prefetch neighboring sizes.
-func renditionSet(entryID string) []map[string]any {
-	out := make([]map[string]any, 0, len(imageWidths))
-	for _, width := range imageWidths {
-		out = append(out, map[string]any{
-			"url":   imageURL(entryID, width),
-			"width": width,
-		})
-	}
-	return out
-}
-
-// largestWidth and smallestWidth bound the ladder for validation
-// messages and metrics labels.
-func largestWidth() int  { return imageWidths[len(imageWidths)-1] }
-func smallestWidth() int { return imageWidths[0] }
+// largestWidth bounds the ladder.
+func largestWidth() int { return imageWidths[len(imageWidths)-1] }

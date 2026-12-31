@@ -84,23 +84,6 @@ func (c *cacheClient) SetDetail(ctx context.Context, key string, payload []byte)
 	_ = c.rdb.Set(ctx, key, payload, c.ttl).Err()
 }
 
-// InvalidateEntry drops every cached rendering of one entry after a
-// write that changes what readers should see.
-func (c *cacheClient) InvalidateEntry(ctx context.Context, entryID string) {
-	if !c.enabled() {
-		return
-	}
-	pattern := "entries:detail:" + entryID + ":*"
-	iter := c.rdb.Scan(ctx, 0, pattern, 64).Iterator()
-	keys := []string{}
-	for iter.Next(ctx) {
-		keys = append(keys, iter.Val())
-	}
-	if len(keys) > 0 {
-		_ = c.rdb.Del(ctx, keys...).Err()
-	}
-}
-
 // IncrCounter advances a named activity counter and returns the new
 // value. Counters carry a day long expiry so a long lived cache
 // does not accumulate stale series.

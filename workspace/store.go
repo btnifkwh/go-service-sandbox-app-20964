@@ -31,6 +31,7 @@ type memoryStore struct {
 	mu        sync.Mutex
 	entries   []Entry
 	bookmarks []Bookmark
+	keys      map[string]string
 	nextSeq   int
 	nextMark  int
 	inserts   int
@@ -40,6 +41,7 @@ type memoryStore struct {
 func newMemoryStore() *memoryStore {
 	return &memoryStore{
 		entries:  seedEntries(),
+		keys:     map[string]string{},
 		nextSeq:  catalogSize + 1,
 		nextMark: 1,
 	}
@@ -152,7 +154,10 @@ func (s *memoryStore) AddBookmark(ctx context.Context, entryID, userRef, note, k
 	}
 	s.nextMark++
 	s.bookmarks = append(s.bookmarks, mark)
-	_ = key
+	if s.keys == nil {
+		s.keys = map[string]string{}
+	}
+	s.keys[mark.ID] = key
 	return mark.Clone(), nil
 }
 

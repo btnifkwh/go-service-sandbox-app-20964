@@ -303,7 +303,7 @@ index 325eba9..6ff5454 100644
 +	return mark, false, false, nil
 +}
 diff --git a/workspace/images.go b/workspace/images.go
-index 1204353..b1612b3 100644
+index f90abb2..1f0186b 100644
 --- a/workspace/images.go
 +++ b/workspace/images.go
 @@ -12,8 +12,15 @@ func imageURL(entryID string, width int) string {
@@ -543,7 +543,7 @@ index 5aa7cc7..28cb659 100644
  		"id":         entry.ID,
  		"title":      entry.Title,
 diff --git a/workspace/store.go b/workspace/store.go
-index 434d136..f2c5b3f 100644
+index a4afb27..cdb12c3 100644
 --- a/workspace/store.go
 +++ b/workspace/store.go
 @@ -15,7 +15,7 @@ type entryStore interface {
@@ -555,7 +555,7 @@ index 434d136..f2c5b3f 100644
  	ByID(ctx context.Context, id string) (Entry, bool, error)
  	Create(ctx context.Context, title, region string) (Entry, error)
  	Bookmarks(ctx context.Context, entryID string) ([]Bookmark, error)
-@@ -79,13 +79,24 @@ func (s *memoryStore) sortedLocked() []Entry {
+@@ -81,13 +81,24 @@ func (s *memoryStore) sortedLocked() []Entry {
  	return out
  }
  

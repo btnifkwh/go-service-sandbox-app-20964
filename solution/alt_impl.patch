@@ -363,7 +363,7 @@ index 325eba9..f4d5573 100644
 +	return mark, false, false, nil
 +}
 diff --git a/workspace/images.go b/workspace/images.go
-index 1204353..e4375f7 100644
+index f90abb2..e66f25e 100644
 --- a/workspace/images.go
 +++ b/workspace/images.go
 @@ -1,6 +1,9 @@
@@ -394,7 +394,7 @@ index 1204353..e4375f7 100644
 +	return imageWidths[idx]
  }
  
- // renditionSet describes the ladder for diagnostics and for clients
+ // largestWidth bounds the ladder.
 diff --git a/workspace/middleware.go b/workspace/middleware.go
 index 8043abf..c251cd3 100644
 --- a/workspace/middleware.go

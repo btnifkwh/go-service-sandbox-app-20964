@@ -60,13 +60,3 @@ func profileNames() []string {
 	}
 	return names
 }
-
-// describeProfile renders a profile for the readiness payload.
-func describeProfile(p clientProfile) map[string]any {
-	return map[string]any{
-		"name":          p.Name,
-		"default_limit": p.DefaultLimit,
-		"image_width":   p.ImageWidth,
-		"legacy":        p.Legacy,
-	}
-}

@@ -28,7 +28,7 @@ internal compose network.
 The deterministic reference report is `audit/contract_report.json`,
 sha256 c7026d9de4f44064074ff7b9706321645ea8ba601269cb08038b0780714b57ff
 on both runs. Patch similarity between the reference and
-alternative repairs measures 0.3870 by SequenceMatcher, under the
+alternative repairs measures 0.3878 by SequenceMatcher, under the
 0.45 bound. Measured p95 latency over 120 mixed client list
 requests was under 1 ms for every variant, against a 150 ms budget;
 the exact measured values are in each variant log.
