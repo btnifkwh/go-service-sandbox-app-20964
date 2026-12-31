@@ -3,7 +3,7 @@
 - Static AST Reachability: {'skipped': True, 'orphans': []}
 - Exact Duplicate Code/SQL Files: 0
 - Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
-- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.387
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.388
 - Solve Container Isolation: True
 
 ## NOP (Untouched Starter)
@@ -11,28 +11,28 @@
 - verify_rc: 1
 - tail:
 4nop-db-1 Healthy 
+ Container v3live20964nop-db-1 Waiting 
  Container v3live20964nop-cache-1 Waiting 
  Container v3live20964nop-api-1 Waiting 
- Container v3live20964nop-db-1 Waiting 
  Container v3live20964nop-cache-1 Healthy 
  Container v3live20964nop-db-1 Healthy 
  Container v3live20964nop-api-1 Healthy 
- Container v3live20964nop-verify-run-9264a68a385b Creating 
- Container v3live20964nop-verify-run-9264a68a385b Created
+ Container v3live20964nop-verify-run-3aaa00d52bfc Creating 
+ Container v3live20964nop-verify-run-3aaa00d52bfc Created
 --- STDOUT ---
-tatus=200 bytes=5814 latency_ms=0.61 trace=trace-2a0b34eed753a06d
-2026/12/31 10:34:01 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.64 trace=trace-a82ce61f94ee471b
-2026/12/31 10:34:01 request method=GET path=/v1/entries status=200 bytes=5814 latency_ms=0.72 trace=trace-bff93f0efcc646e0
-2026/12/31 10:34:01 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.54 trace=trace-6c898f86db205659
-2026/12/31 10:34:01 request method=GET path=/v1/entries status=200 bytes=5814 latency_ms=0.67 trace=trace-25e64e522720ffbb
-2026/12/31 10:34:01 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.54 trace=trace-212596491281292a
-interaction p95 latency measured 4.074ms over 120 requests
+tatus=200 bytes=5814 latency_ms=0.77 trace=trace-b229cacbce91a806
+2026/12/31 11:19:43 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.49 trace=trace-eadbf3bb7bff52c7
+2026/12/31 11:19:43 request method=GET path=/v1/entries status=200 bytes=5814 latency_ms=0.71 trace=trace-daf82645ebae16fc
+2026/12/31 11:19:43 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.58 trace=trace-10a160edd6015475
+2026/12/31 11:19:43 request method=GET path=/v1/entries status=200 bytes=5814 latency_ms=0.65 trace=trace-d8edfdada4099660
+2026/12/31 11:19:43 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.49 trace=trace-e674aff6a4f7698c
+interaction p95 latency measured 2.517ms over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=live passed=9 failed=27 total=36
     verifier_test.go:44: workspace contract suites exited 1
---- FAIL: TestWorkspaceContract (1.76s)
+--- FAIL: TestWorkspaceContract (2.47s)
 FAIL
-FAIL	sandbox.local/verifier	1.759s
+FAIL	sandbox.local/verifier	2.471s
 FAIL
 
 ## Oracle Reference Solution
@@ -43,59 +43,59 @@ FAIL
 985
 - live_redis_proof:
 11
-total_commands_processed:141
+total_commands_processed:146
 keyspace_hits:4
 keyspace_misses:15
 - tail:
-ainer v3live20964oracle-cache-1 Waiting 
- Container v3live20964oracle-api-1 Waiting 
+ainer v3live20964oracle-api-1 Waiting 
  Container v3live20964oracle-db-1 Waiting 
- Container v3live20964oracle-db-1 Healthy 
+ Container v3live20964oracle-cache-1 Waiting 
  Container v3live20964oracle-cache-1 Healthy 
  Container v3live20964oracle-api-1 Healthy 
- Container v3live20964oracle-verify-run-3b4c50d9482c Creating 
- Container v3live20964oracle-verify-run-3b4c50d9482c Created
+ Container v3live20964oracle-db-1 Healthy 
+ Container v3live20964oracle-verify-run-912cca39eca9 Creating 
+ Container v3live20964oracle-verify-run-912cca39eca9 Created
 --- STDOUT ---
-=5721 latency_ms=0.61 trace=trace-7f27c5c4dc88d594
-2026/12/31 10:36:00 request method=GET path=/v1/entries status=200 bytes=2479 latency_ms=0.41 trace=trace-1306fab2f1b80a8a
-interaction p95 latency measured 3.584ms over 120 requests
+=5721 latency_ms=0.57 trace=trace-624b902d4f63ec26
+2026/12/31 11:21:45 request method=GET path=/v1/entries status=200 bytes=2479 latency_ms=0.46 trace=trace-dac86f5a1079a579
+interaction p95 latency measured 5.425ms over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=live passed=36 failed=0 total=36
     verifier_test.go:47: live readyz store=postgres cache=redis entries=240
     verifier_test.go:47: live redis cache detail hits=1
-2026/12/31 10:36:01 starting entries version=3.0.0 store=postgres cache=redis reset_on_start=false cache_ttl=1m30s
-2026/12/31 10:36:01 request method=GET path=/healthz status=200 bytes=30 latency_ms=0.61 trace=trace-762e7879b37c7fab
-2026/12/31 10:36:01 request method=GET path=/v1/entries/e-0241 status=200 bytes=319 latency_ms=0.98 trace=trace-aeab27ee4db1a2e0
+2026/12/31 11:21:46 starting entries version=3.0.0 store=postgres cache=redis reset_on_start=false cache_ttl=1m30s
+2026/12/31 11:21:46 request method=GET path=/healthz status=200 bytes=30 latency_ms=1.86 trace=trace-6d30b54799cb8305
+2026/12/31 11:21:46 request method=GET path=/v1/entries/e-0241 status=200 bytes=319 latency_ms=1.17 trace=trace-e9128e6f91af6c3c
     verifier_test.go:47: live postgres persistence across processes id=e-0241
---- PASS: TestWorkspaceContract (2.86s)
+--- PASS: TestWorkspaceContract (3.98s)
 PASS
-ok  	sandbox.local/verifier	2.864s
+ok  	sandbox.local/verifier	3.990s
 
 ## Alternative Independent Solution
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-4alt-db-1 Healthy 
- Container v3live20964alt-cache-1 Waiting 
+t-cache-1 Healthy 
  Container v3live20964alt-api-1 Waiting 
  Container v3live20964alt-db-1 Waiting 
- Container v3live20964alt-db-1 Healthy 
- Container v3live20964alt-cache-1 Healthy 
+ Container v3live20964alt-cache-1 Waiting 
  Container v3live20964alt-api-1 Healthy 
- Container v3live20964alt-verify-run-f8286cde68f5 Creating 
- Container v3live20964alt-verify-run-f8286cde68f5 Created
+ Container v3live20964alt-cache-1 Healthy 
+ Container v3live20964alt-db-1 Healthy 
+ Container v3live20964alt-verify-run-23f1e0d44f7f Creating 
+ Container v3live20964alt-verify-run-23f1e0d44f7f Created
 --- STDOUT ---
-=5689 latency_ms=1.02 trace=trace-e2b760b658b46d98
-2026/12/31 10:37:51 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=1.09 trace=trace-1539db63d8a52694
-interaction p95 latency measured 3.678ms over 120 requests
+=5689 latency_ms=1.61 trace=trace-1613b87e9e6ddf9a
+2026/12/31 11:23:38 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=1.00 trace=trace-8cc0c368510706fa
+interaction p95 latency measured 2.785ms over 120 requests
 PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
 verifier label=live passed=36 failed=0 total=36
     verifier_test.go:47: live readyz store=postgres cache=redis entries=240
     verifier_test.go:47: live redis cache detail hits=1
-2026/12/31 10:37:52 starting entries version=3.0.0 store=postgres cache=redis reset_on_start=false cache_ttl=1m30s
-2026/12/31 10:37:52 request method=GET path=/healthz status=200 bytes=30 latency_ms=0.27 trace=trace-cf68da30ca0640b3
-2026/12/31 10:37:52 request method=GET path=/v1/entries/e-0241 status=200 bytes=319 latency_ms=3.73 trace=trace-23a204eba83988b1
+2026/12/31 11:23:39 starting entries version=3.0.0 store=postgres cache=redis reset_on_start=false cache_ttl=1m30s
+2026/12/31 11:23:39 request method=GET path=/healthz status=200 bytes=30 latency_ms=0.28 trace=trace-7a2e1cc607ab0d13
+2026/12/31 11:23:39 request method=GET path=/v1/entries/e-0241 status=200 bytes=319 latency_ms=1.46 trace=trace-9ff1fc85ba139697
     verifier_test.go:47: live postgres persistence across processes id=e-0241
---- PASS: TestWorkspaceContract (2.97s)
+--- PASS: TestWorkspaceContract (2.83s)
 PASS
-ok  	sandbox.local/verifier	2.978s
+ok  	sandbox.local/verifier	2.845s

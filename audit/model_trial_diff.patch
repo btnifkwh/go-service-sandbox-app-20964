@@ -1,0 +1,919 @@
+diff --git a/workspace/bookmarks.go b/workspace/bookmarks.go
+index fc54dab..ec84b81 100644
+--- a/workspace/bookmarks.go
++++ b/workspace/bookmarks.go
+@@ -1,6 +1,7 @@
+ package main
+ 
+ import (
++	"errors"
+ 	"net/http"
+ )
+ 
+@@ -20,6 +21,15 @@ func (a *app) createBookmark(w http.ResponseWriter, r *http.Request) {
+ 		writeError(w, r, errNotFound("entry"))
+ 		return
+ 	}
++	key := normalizeKey(r.Header.Get(headerIdempotency))
++	if key == "" {
++		writeError(w, r, &apiError{
++			Status:  http.StatusBadRequest,
++			Code:    "missing_idempotency_key",
++			Message: "Idempotency-Key header is required",
++		})
++		return
++	}
+ 	var req bookmarkRequest
+ 	if apiErr := decodeBody(r, a.cfg.MaxBodyBytes, &req); apiErr != nil {
+ 		writeError(w, r, apiErr)
+@@ -29,13 +39,44 @@ func (a *app) createBookmark(w http.ResponseWriter, r *http.Request) {
+ 		writeError(w, r, apiErr)
+ 		return
+ 	}
+-	key := normalizeKey(r.Header.Get(headerIdempotency))
++	fingerprint := bookmarkFingerprint(entryID, req.UserRef, req.Note)
++	unlock := lockIdempotencyKey(key)
++	defer unlock()
++
++	if mark, existingFP, ok := a.lookupIdempotencyKey(r.Context(), key); ok {
++		if existingFP != fingerprint {
++			writeError(w, r, &apiError{
++				Status:  http.StatusConflict,
++				Code:    "idempotency_conflict",
++				Message: "Idempotency-Key was already used with different parameters",
++			})
++			return
++		}
++		w.Header().Set("Idempotency-Replayed", "true")
++		writeJSON(w, http.StatusOK, renderBookmark(mark, true))
++		return
++	}
++
+ 	mark, err := a.store.AddBookmark(r.Context(), entryID, req.UserRef, req.Note, key)
+ 	if err != nil {
++		var conflictErr *idempotencyConflictError
++		if errors.As(err, &conflictErr) {
++			if conflictErr.Fingerprint != fingerprint {
++				writeError(w, r, &apiError{
++					Status:  http.StatusConflict,
++					Code:    "idempotency_conflict",
++					Message: "Idempotency-Key was already used with different parameters",
++				})
++				return
++			}
++			a.ledger.record(key, fingerprint, conflictErr.Bookmark)
++			w.Header().Set("Idempotency-Replayed", "true")
++			writeJSON(w, http.StatusOK, renderBookmark(conflictErr.Bookmark, true))
++			return
++		}
+ 		a.writeInternal(w, r, err)
+ 		return
+ 	}
+-	fingerprint := bookmarkFingerprint(entryID, req.UserRef, req.Note)
+ 	a.ledger.record(key, fingerprint, mark)
+ 	a.cache.MirrorBookmarkKey(r.Context(), key, fingerprint, mark.ID)
+ 	a.cache.IncrCounter(r.Context(), "bookmark_writes")
+diff --git a/workspace/errors.go b/workspace/errors.go
+index 0f5a60a..d1e0343 100644
+--- a/workspace/errors.go
++++ b/workspace/errors.go
+@@ -9,10 +9,15 @@ import (
+ // Error codes the API contract names. Handlers reference these
+ // constants so the wire values stay spelled one way everywhere.
+ const (
+-	codeInvalidCursor    = "invalid_cursor"
+-	codeValidationFailed = "validation_failed"
+-	codeNotFound         = "not_found"
+-	codeInternal         = "internal_error"
++	codeInvalidCursor          = "invalid_cursor"
++	codeInvalidLimit           = "invalid_limit"
++	codeInvalidImageWidth      = "invalid_image_width"
++	codeMissingIdempotencyKey  = "missing_idempotency_key"
++	codeIdempotencyConflict    = "idempotency_conflict"
++	codeValidationFailed       = "validation_failed"
++	codeNotFound               = "not_found"
++	codeMethodNotAllowed       = "method_not_allowed"
++	codeInternal               = "internal_error"
+ )
+ 
+ // apiError pairs an HTTP status with a stable machine readable code
+@@ -39,10 +44,14 @@ func errValidation(message string) *apiError {
+ 	return newAPIError(http.StatusBadRequest, codeValidationFailed, message)
+ }
+ 
++func errMethodNotAllowed() *apiError {
++	return newAPIError(http.StatusMethodNotAllowed, codeMethodNotAllowed, "method not allowed")
++}
++
+ // writeJSON serializes one payload with the JSON content type every
+ // successful response carries.
+ func writeJSON(w http.ResponseWriter, status int, payload any) {
+-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
++	w.Header().Set("Content-Type", "application/json")
+ 	w.WriteHeader(status)
+ 	_ = json.NewEncoder(w).Encode(payload)
+ }
+@@ -50,7 +59,7 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
+ // writeRawJSON sends pre rendered bytes, used by the cached detail
+ // path so cache hits skip re encoding.
+ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
+-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
++	w.Header().Set("Content-Type", "application/json")
+ 	w.WriteHeader(status)
+ 	_, _ = w.Write(raw)
+ 	if len(raw) == 0 || raw[len(raw)-1] != '\n' {
+@@ -61,9 +70,24 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
+ // writeError sends one failure response for the request. The trace
+ // identifier travels with the request context for log correlation.
+ func writeError(w http.ResponseWriter, r *http.Request, err *apiError) {
+-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+-	w.WriteHeader(err.Status)
+-	fmt.Fprintln(w, err.Message)
++	traceID := traceIDFrom(r.Context())
++	if traceID == "" {
++		traceID = w.Header().Get("X-Trace-Id")
++	}
++	if traceID == "" && r != nil {
++		traceID = r.Header.Get("X-Trace-Id")
++	}
++	if traceID == "" {
++		traceID = newTraceID()
++	}
++	w.Header().Set("X-Trace-Id", traceID)
++	writeJSON(w, err.Status, map[string]any{
++		"error": map[string]any{
++			"code":     err.Code,
++			"message":  err.Message,
++			"trace_id": traceID,
++		},
++	})
+ }
+ 
+ // writeInternal logs the underlying failure server side and answers
+diff --git a/workspace/etag.go b/workspace/etag.go
+index bea20c3..57843f7 100644
+--- a/workspace/etag.go
++++ b/workspace/etag.go
+@@ -8,9 +8,18 @@ import (
+ )
+ 
+ // computeETag derives the validator for one rendered representation
+-// from the record identity and its update stamp.
++// from the record identity, its update stamp, and representation variant.
+ func computeETag(entry Entry, profile clientProfile, width int) string {
+-	seed := fmt.Sprintf("%s|%d", entry.ID, entry.UpdatedAt.Unix())
++	seed := fmt.Sprintf("%s|%d|%s|%t|%d|%s|%s|%s",
++		entry.ID,
++		entry.UpdatedAt.Unix(),
++		profile.Class,
++		profile.LegacyV1,
++		width,
++		entry.Title,
++		entry.Region,
++		entry.Summary,
++	)
+ 	sum := sha256.Sum256([]byte(seed))
+ 	return `"` + hex.EncodeToString(sum[:12]) + `"`
+ }
+diff --git a/workspace/handlers.go b/workspace/handlers.go
+index b4a0f1c..45bb179 100644
+--- a/workspace/handlers.go
++++ b/workspace/handlers.go
+@@ -6,6 +6,7 @@ import (
+ 	"log"
+ 	"net/http"
+ 	"os"
++	"strings"
+ )
+ 
+ // app wires configuration, storage, cache, metrics and the
+@@ -64,37 +65,51 @@ func (a *app) listEntries(w http.ResponseWriter, r *http.Request) {
+ 		writeError(w, r, apiErr)
+ 		return
+ 	}
+-	offset := 0
++	var cursor *pageCursor
+ 	if params.Cursor != "" {
+-		parsed, err := decodeCursor(params.Cursor)
++		parsed, err := decodeKeysetCursor(params.Cursor)
+ 		if err != nil {
+ 			writeError(w, r, newAPIError(http.StatusBadRequest,
+ 				codeInvalidCursor, "cursor is not valid"))
+ 			return
+ 		}
+-		offset = parsed
++		cursor = &parsed
+ 	}
+-	total, err := a.store.Count(r.Context())
+-	if err != nil {
+-		a.writeInternal(w, r, err)
+-		return
+-	}
+-	page, err := a.store.Page(r.Context(), offset, params.Limit)
++	all, err := a.store.Sorted(r.Context())
+ 	if err != nil {
+ 		a.writeInternal(w, r, err)
+ 		return
+ 	}
++	total := len(all)
++	page, more := keysetPage(all, cursor, params.Limit)
+ 	items := make([]map[string]any, 0, len(page))
+ 	for _, entry := range page {
+ 		items = append(items, renderEntry(entry, profile, params.Width))
+ 	}
+ 	var nextCursor any
+-	if next, more := nextOffset(offset, len(page), total); more {
+-		nextCursor = encodeCursor(next)
++	if more && len(page) > 0 {
++		last := page[len(page)-1]
++		nextCursor = encodeKeysetCursor(pageCursor{
++			UpdatedAt: last.UpdatedAt,
++			ID:        last.ID,
++		})
+ 	}
+ 	writeJSON(w, http.StatusOK, renderList(items, nextCursor, total))
+ }
+ 
++func etagMatches(headerVal, etag string) bool {
++	if headerVal == "" || etag == "" {
++		return false
++	}
++	for _, part := range strings.Split(headerVal, ",") {
++		cand := strings.TrimSpace(part)
++		if cand == "*" || cand == etag || strings.TrimPrefix(cand, "W/") == strings.TrimPrefix(etag, "W/") {
++			return true
++		}
++	}
++	return false
++}
++
+ // getEntry serves one record, consulting the rendered payload cache
+ // before rendering and storing the result for the next reader.
+ func (a *app) getEntry(w http.ResponseWriter, r *http.Request) {
+@@ -120,7 +135,17 @@ func (a *app) getEntry(w http.ResponseWriter, r *http.Request) {
+ 	}
+ 	etag := computeETag(entry, profile, width)
+ 	setCacheHeaders(w, etag)
+-	key := detailKey(entry.ID, profile.Name, negotiateWidth(width))
++	if etagMatches(r.Header.Get("If-None-Match"), etag) {
++		w.WriteHeader(http.StatusNotModified)
++		return
++	}
++	variant := profile.Name
++	if profile.Legacy {
++		variant += ":v1"
++	} else {
++		variant += ":v2"
++	}
++	key := detailKey(entry.ID, variant, negotiateWidth(width))
+ 	if raw, hit := a.cache.GetDetail(r.Context(), key); hit {
+ 		a.cache.IncrCounter(r.Context(), "detail_hits")
+ 		writeRawJSON(w, http.StatusOK, raw)
+@@ -156,5 +181,7 @@ func (a *app) createEntry(w http.ResponseWriter, r *http.Request) {
+ 		a.logf("entry created id=%s region=%s label=%q", entry.ID, entry.Region, info.Label)
+ 	}
+ 	a.cache.IncrCounter(r.Context(), "entry_creates")
+-	writeJSON(w, http.StatusCreated, renderEntry(entry, profile, profile.ImageWidth))
++	v2Profile := profile
++	v2Profile.Legacy = false
++	writeJSON(w, http.StatusCreated, renderEntry(entry, v2Profile, v2Profile.ImageWidth))
+ }
+diff --git a/workspace/idempotency.go b/workspace/idempotency.go
+index 325eba9..e2a3bf8 100644
+--- a/workspace/idempotency.go
++++ b/workspace/idempotency.go
+@@ -20,19 +20,47 @@ type ledgerRecord struct {
+ 	Bookmark    Bookmark
+ }
+ 
+-// idempotencyLedger remembers bookmark writes by client key.
++type inflightEntry struct {
++	done   chan struct{}
++	record ledgerRecord
++	err    error
++}
++
++// idempotencyLedger remembers bookmark writes by client key and
++// coordinates concurrent retries for the same key.
+ type idempotencyLedger struct {
+-	mu      sync.Mutex
+-	records map[string]ledgerRecord
++	mu       sync.Mutex
++	records  map[string]ledgerRecord
++	inflight map[string]*inflightEntry
+ }
+ 
+ func newIdempotencyLedger() *idempotencyLedger {
+-	return &idempotencyLedger{records: map[string]ledgerRecord{}}
++	return &idempotencyLedger{
++		records:  map[string]ledgerRecord{},
++		inflight: map[string]*inflightEntry{},
++	}
++}
++
++// lookup retrieves a previously stored outcome by key.
++func (l *idempotencyLedger) lookup(key string) (ledgerRecord, bool) {
++	key = normalizeKey(key)
++	if key == "" {
++		return ledgerRecord{}, false
++	}
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	rec, ok := l.records[key]
++	if !ok {
++		return ledgerRecord{}, false
++	}
++	rec.Bookmark = rec.Bookmark.Clone()
++	return rec, true
+ }
+ 
+ // record stores the outcome of a bookmark write under its key.
+ func (l *idempotencyLedger) record(key, fingerprint string, mark Bookmark) {
+-	if strings.TrimSpace(key) == "" {
++	key = normalizeKey(key)
++	if key == "" {
+ 		return
+ 	}
+ 	l.mu.Lock()
+@@ -40,6 +68,69 @@ func (l *idempotencyLedger) record(key, fingerprint string, mark Bookmark) {
+ 	l.records[key] = ledgerRecord{Fingerprint: fingerprint, Bookmark: mark.Clone()}
+ }
+ 
++// execute runs createFn at most once per key, serializing concurrent
++// requests with the same key so retries replay cleanly or return
++// idempotency_conflict when the fingerprint differs.
++func (l *idempotencyLedger) execute(
++	key, fingerprint string,
++	createFn func() (Bookmark, error),
++) (Bookmark, bool, error) {
++	key = normalizeKey(key)
++	if key == "" {
++		return Bookmark{}, false, newAPIError(400, codeMissingIdempotencyKey, "missing Idempotency-Key header")
++	}
++
++	l.mu.Lock()
++	if rec, ok := l.records[key]; ok {
++		l.mu.Unlock()
++		if rec.Fingerprint != fingerprint {
++			return Bookmark{}, false, newAPIError(409, codeIdempotencyConflict, "idempotency key reused with different request")
++		}
++		return rec.Bookmark.Clone(), true, nil
++	}
++	if flight, ok := l.inflight[key]; ok {
++		l.mu.Unlock()
++		<-flight.done
++		if flight.err != nil {
++			// Earlier attempt failed (e.g. validation or 404); re-attempt via recursive call.
++			return l.execute(key, fingerprint, createFn)
++		}
++		if flight.record.Fingerprint != fingerprint {
++			return Bookmark{}, false, newAPIError(409, codeIdempotencyConflict, "idempotency key reused with different request")
++		}
++		return flight.record.Bookmark.Clone(), true, nil
++	}
++	flight := &inflightEntry{done: make(chan struct{})}
++	l.inflight[key] = flight
++	l.mu.Unlock()
++
++	mark, err := createFn()
++
++	l.mu.Lock()
++	delete(l.inflight, key)
++	if err != nil {
++		flight.err = err
++		close(flight.done)
++		l.mu.Unlock()
++		return Bookmark{}, false, err
++	}
++	rec := ledgerRecord{Fingerprint: fingerprint, Bookmark: mark.Clone()}
++	l.records[key] = rec
++	flight.record = rec
++	close(flight.done)
++	l.mu.Unlock()
++
++	return mark.Clone(), false, nil
++}
++
++// reset clears all remembered keys (used on RESET_ON_START).
++func (l *idempotencyLedger) reset() {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	l.records = map[string]ledgerRecord{}
++	l.inflight = map[string]*inflightEntry{}
++}
++
+ // size reports how many keys the ledger currently remembers.
+ func (l *idempotencyLedger) size() int {
+ 	l.mu.Lock()
+diff --git a/workspace/images.go b/workspace/images.go
+index f90abb2..8cd2e91 100644
+--- a/workspace/images.go
++++ b/workspace/images.go
+@@ -12,8 +12,14 @@ func imageURL(entryID string, width int) string {
+ 	return fmt.Sprintf("/img/%s/%d.jpg", entryID, width)
+ }
+ 
+-// negotiateWidth selects a rendition width.
++// negotiateWidth selects the smallest rendition width that is at least
++// requested, or the largest rendition when requested exceeds the ladder.
+ func negotiateWidth(requested int) int {
++	for _, w := range imageWidths {
++		if w >= requested {
++			return w
++		}
++	}
+ 	return largestWidth()
+ }
+ 
+diff --git a/workspace/middleware.go b/workspace/middleware.go
+index 8043abf..40d473d 100644
+--- a/workspace/middleware.go
++++ b/workspace/middleware.go
+@@ -56,13 +56,15 @@ func (s *statusRecorder) Write(p []byte) (int, error) {
+ }
+ 
+ // traceMiddleware binds a trace identifier to each request for log
+-// correlation across the handler chain.
++// correlation across the handler chain and echoes X-Trace-Id on
++// every response.
+ func (a *app) traceMiddleware(next http.Handler) http.Handler {
+ 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+-		traceID := strings.TrimSpace(r.Header.Get(headerTraceID))
+-		if traceID == "" {
++		traceID := r.Header.Get(headerTraceID)
++		if strings.TrimSpace(traceID) == "" {
+ 			traceID = newTraceID()
+ 		}
++		w.Header().Set(headerTraceID, traceID)
+ 		ctx := context.WithValue(r.Context(), traceContextKey, traceID)
+ 		next.ServeHTTP(w, r.WithContext(ctx))
+ 	})
+@@ -75,6 +77,9 @@ func (a *app) accessMiddleware(next http.Handler) http.Handler {
+ 		start := time.Now()
+ 		recorder := &statusRecorder{ResponseWriter: w}
+ 		next.ServeHTTP(recorder, r)
++		if recorder.status == 0 {
++			recorder.status = http.StatusOK
++		}
+ 		elapsed := time.Since(start)
+ 		route := routeLabel(r)
+ 		a.metrics.observe(route, recorder.status, elapsed)
+@@ -110,6 +115,8 @@ func routeLabel(r *http.Request) string {
+ 		return "readyz"
+ 	case path == "/metrics":
+ 		return "metrics"
++	case path == "/v1/regions":
++		return "regions"
+ 	case path == "/v1/entries":
+ 		return "entries"
+ 	case strings.HasSuffix(path, "/bookmarks"):
+@@ -122,7 +129,8 @@ func routeLabel(r *http.Request) string {
+ }
+ 
+ // chain applies middleware in the order the service relies on:
+-// recovery outermost, then tracing, then access recording.
++// tracing outermost so recovery and access logs always have the
++// bound trace ID and X-Trace-Id response header.
+ func (a *app) chain(handler http.Handler) http.Handler {
+-	return a.recoveryMiddleware(a.traceMiddleware(a.accessMiddleware(handler)))
++	return a.traceMiddleware(a.recoveryMiddleware(a.accessMiddleware(handler)))
+ }
+diff --git a/workspace/pagination.go b/workspace/pagination.go
+index dd36bf5..483e80d 100644
+--- a/workspace/pagination.go
++++ b/workspace/pagination.go
+@@ -1,15 +1,117 @@
+ package main
+ 
+ import (
++	"crypto/hmac"
++	"crypto/sha256"
+ 	"encoding/base64"
++	"encoding/hex"
++	"encoding/json"
+ 	"errors"
+ 	"strconv"
++	"time"
+ )
+ 
+ // errInvalidCursor marks cursor values the service cannot honor.
+ // Handlers translate it into the client facing error shape.
+ var errInvalidCursor = errors.New("invalid cursor")
+ 
++var cursorSecret = []byte("entries-service-keyset-cursor-v3")
++
++// pageCursor anchors keyset pagination at the last seen entry in
++// canonical order (updated_at DESC, id ASC) so newly inserted
++// entries ahead of the anchor do not shift or duplicate pages.
++type pageCursor struct {
++	UpdatedAt time.Time `json:"u"`
++	ID        string    `json:"i"`
++}
++
++type signedCursor struct {
++	UpdatedAt int64  `json:"u"`
++	ID        string `json:"i"`
++	Sig       string `json:"s"`
++}
++
++func signCursorFields(tsNano int64, id string) string {
++	mac := hmac.New(sha256.New, cursorSecret)
++	mac.Write([]byte(strconv.FormatInt(tsNano, 10)))
++	mac.Write([]byte("|"))
++	mac.Write([]byte(id))
++	sum := mac.Sum(nil)
++	return hex.EncodeToString(sum[:12])
++}
++
++// encodeKeysetCursor serializes and signs a keyset anchor into an
++// opaque URL-safe token so tampering is reliably detected.
++func encodeKeysetCursor(c pageCursor) string {
++	ts := c.UpdatedAt.UTC().UnixNano()
++	payload := signedCursor{
++		UpdatedAt: ts,
++		ID:        c.ID,
++		Sig:       signCursorFields(ts, c.ID),
++	}
++	raw, _ := json.Marshal(payload)
++	return base64.RawURLEncoding.EncodeToString(raw)
++}
++
++// decodeKeysetCursor parses and verifies an opaque keyset token.
++func decodeKeysetCursor(raw string) (pageCursor, error) {
++	if raw == "" {
++		return pageCursor{}, errInvalidCursor
++	}
++	decoded, err := base64.RawURLEncoding.DecodeString(raw)
++	if err != nil {
++		return pageCursor{}, errInvalidCursor
++	}
++	var payload signedCursor
++	if err := json.Unmarshal(decoded, &payload); err != nil {
++		return pageCursor{}, errInvalidCursor
++	}
++	if payload.ID == "" || !validEntryIDShape(payload.ID) || payload.UpdatedAt <= 0 {
++		return pageCursor{}, errInvalidCursor
++	}
++	expected := signCursorFields(payload.UpdatedAt, payload.ID)
++	if !hmac.Equal([]byte(payload.Sig), []byte(expected)) {
++		return pageCursor{}, errInvalidCursor
++	}
++	return pageCursor{
++		UpdatedAt: time.Unix(0, payload.UpdatedAt).UTC(),
++		ID:        payload.ID,
++	}, nil
++}
++
++// keysetPage slices up to limit entries strictly after cursor in
++// canonical order (updated_at DESC, id ASC) and reports whether
++// additional entries remain beyond the returned slice.
++func keysetPage(all []Entry, cursor *pageCursor, limit int) ([]Entry, bool) {
++	if limit <= 0 {
++		return []Entry{}, false
++	}
++	start := 0
++	if cursor != nil {
++		anchor := Entry{ID: cursor.ID, UpdatedAt: cursor.UpdatedAt}
++		start = len(all)
++		for i, entry := range all {
++			if canonicalLess(anchor, entry) {
++				start = i
++				break
++			}
++		}
++	}
++	if start >= len(all) {
++		return []Entry{}, false
++	}
++	end := start + limit
++	more := false
++	if end < len(all) {
++		more = true
++	} else {
++		end = len(all)
++	}
++	out := make([]Entry, end-start)
++	copy(out, all[start:end])
++	return out, more
++}
++
+ // encodeCursor serializes a paging position into the opaque token
+ // clients echo back on the next request. Clients must treat the
+ // value as opaque; its layout is a server implementation detail.
+diff --git a/workspace/pgstore.go b/workspace/pgstore.go
+index f6f9c29..aca2932 100644
+--- a/workspace/pgstore.go
++++ b/workspace/pgstore.go
+@@ -5,12 +5,50 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"strings"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/jackc/pgx/v5"
+ 	"github.com/jackc/pgx/v5/pgxpool"
+ )
+ 
++// idempotencyConflictError signals that an idempotency key already
++// exists in Postgres, carrying the stored fingerprint and bookmark
++// so the handler can replay or reject with 409.
++type idempotencyConflictError struct {
++	Fingerprint string
++	Bookmark    Bookmark
++}
++
++func (e *idempotencyConflictError) Error() string {
++	return "idempotency key already exists"
++}
++
++var idempotencyStripes [64]sync.Mutex
++
++func lockIdempotencyKey(key string) func() {
++	var h uint32 = 2166136261
++	for i := 0; i < len(key); i++ {
++		h ^= uint32(key[i])
++		h *= 16777619
++	}
++	mu := &idempotencyStripes[h%uint32(len(idempotencyStripes))]
++	mu.Lock()
++	return mu.Unlock
++}
++
++func (a *app) lookupIdempotencyKey(ctx context.Context, key string) (Bookmark, string, bool) {
++	if pg, ok := a.store.(*pgStore); ok {
++		if mark, fp, found, err := pg.findByIdempotencyKey(ctx, key); err == nil && found {
++			return mark, fp, true
++		}
++	}
++	if rec, ok := a.ledger.lookup(key); ok {
++		return rec.Bookmark, rec.Fingerprint, true
++	}
++	return Bookmark{}, "", false
++}
++
+ // pgStore is the Postgres backed entryStore. It owns its schema
+ // migration and seeding so a fresh database volume and a long lived
+ // one converge on the same catalog shape. All queries are
+@@ -44,13 +82,13 @@ var schemaStatements = []string{
+ 	`CREATE INDEX IF NOT EXISTS bookmarks_entry_idx
+ 		ON bookmarks (entry_id, id)`,
+ 	`CREATE TABLE IF NOT EXISTS idempotency_keys (
+-		key text NOT NULL,
++		key text PRIMARY KEY,
+ 		entry_id text NOT NULL,
+ 		fingerprint text NOT NULL,
+ 		bookmark_id text NOT NULL,
+ 		recorded_at timestamptz NOT NULL DEFAULT now()
+ 	)`,
+-	`CREATE INDEX IF NOT EXISTS idempotency_keys_key_idx
++	`CREATE UNIQUE INDEX IF NOT EXISTS idempotency_keys_key_uniq_idx
+ 		ON idempotency_keys (key)`,
+ 	`CREATE TABLE IF NOT EXISTS service_state (
+ 		name text PRIMARY KEY,
+@@ -287,6 +325,25 @@ func (s *pgStore) Bookmarks(ctx context.Context, entryID string) ([]Bookmark, er
+ 	return out, rows.Err()
+ }
+ 
++func (s *pgStore) findByIdempotencyKey(ctx context.Context, key string) (Bookmark, string, bool, error) {
++	var mark Bookmark
++	var fp string
++	err := s.pool.QueryRow(ctx,
++		`SELECT ik.fingerprint, b.id, b.entry_id, b.user_ref, b.note, b.created_at
++		 FROM idempotency_keys ik
++		 JOIN bookmarks b ON b.id = ik.bookmark_id
++		 WHERE ik.key = $1
++		 LIMIT 1`, key).Scan(&fp, &mark.ID, &mark.EntryID, &mark.UserRef, &mark.Note, &mark.CreatedAt)
++	if errors.Is(err, pgx.ErrNoRows) {
++		return Bookmark{}, "", false, nil
++	}
++	if err != nil {
++		return Bookmark{}, "", false, err
++	}
++	mark.CreatedAt = mark.CreatedAt.UTC()
++	return mark, fp, true, nil
++}
++
+ // AddBookmark stores one bookmark row plus a ledger row recording
+ // the client supplied key and the request fingerprint.
+ func (s *pgStore) AddBookmark(ctx context.Context, entryID, userRef, note, key string) (Bookmark, error) {
+@@ -295,6 +352,34 @@ func (s *pgStore) AddBookmark(ctx context.Context, entryID, userRef, note, key s
+ 		return Bookmark{}, err
+ 	}
+ 	defer tx.Rollback(ctx)
++
++	trimmedKey := strings.TrimSpace(key)
++	if trimmedKey != "" {
++		// Serialize concurrent operations on the same key across connections/replicas.
++		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, trimmedKey); err != nil {
++			return Bookmark{}, err
++		}
++		var existingMark Bookmark
++		var existingFP string
++		err := tx.QueryRow(ctx,
++			`SELECT ik.fingerprint, b.id, b.entry_id, b.user_ref, b.note, b.created_at
++			 FROM idempotency_keys ik
++			 JOIN bookmarks b ON b.id = ik.bookmark_id
++			 WHERE ik.key = $1
++			 LIMIT 1`, trimmedKey).Scan(
++			&existingFP, &existingMark.ID, &existingMark.EntryID,
++			&existingMark.UserRef, &existingMark.Note, &existingMark.CreatedAt)
++		if err == nil {
++			existingMark.CreatedAt = existingMark.CreatedAt.UTC()
++			return Bookmark{}, &idempotencyConflictError{
++				Fingerprint: existingFP,
++				Bookmark:    existingMark,
++			}
++		} else if !errors.Is(err, pgx.ErrNoRows) {
++			return Bookmark{}, err
++		}
++	}
++
+ 	seq, err := nextCounter(ctx, tx, "next_mark_seq")
+ 	if err != nil {
+ 		return Bookmark{}, err
+@@ -312,11 +397,11 @@ func (s *pgStore) AddBookmark(ctx context.Context, entryID, userRef, note, key s
+ 		seq, mark.ID, mark.EntryID, mark.UserRef, mark.Note, mark.CreatedAt); err != nil {
+ 		return Bookmark{}, err
+ 	}
+-	if strings.TrimSpace(key) != "" {
++	if trimmedKey != "" {
+ 		if _, err := tx.Exec(ctx,
+ 			`INSERT INTO idempotency_keys (key, entry_id, fingerprint, bookmark_id)
+ 			 VALUES ($1, $2, $3, $4)`,
+-			key, entryID, bookmarkFingerprint(entryID, userRef, note), mark.ID); err != nil {
++			trimmedKey, entryID, bookmarkFingerprint(entryID, userRef, note), mark.ID); err != nil {
+ 			return Bookmark{}, err
+ 		}
+ 	}
+diff --git a/workspace/render.go b/workspace/render.go
+index 5aa7cc7..70de04e 100644
+--- a/workspace/render.go
++++ b/workspace/render.go
+@@ -2,19 +2,32 @@ package main
+ 
+ import "time"
+ 
+-// opsZone is the operations timezone the service renders timestamps
+-// in for the on call rotation that reviews the catalog each morning.
+-var opsZone = time.FixedZone("OPS", 8*60*60)
+-
+-// formatStamp renders one timestamp for API payloads.
++// formatStamp renders one timestamp in UTC RFC 3339 form with a Z
++// suffix and second precision (no local offsets, no fractional seconds).
+ func formatStamp(t time.Time) string {
+-	return t.In(opsZone).Format("2006-01-02T15:04:05-07:00")
++	return t.UTC().Truncate(time.Second).Format("2006-01-02T15:04:05Z")
+ }
+ 
+-// renderEntry produces the current record shape: identifier, title,
+-// region, summary, update stamp, negotiated image object and tags.
++// renderEntry produces either the legacy v1 record shape (for
++// X-Client-Version 1.*) or the current v2 record shape.
+ func renderEntry(entry Entry, profile clientProfile, requestedWidth int) map[string]any {
+ 	width := negotiateWidth(requestedWidth)
++	url := imageURL(entry.ID, width)
++	tags := entry.Tags
++	if tags == nil {
++		tags = []string{}
++	}
++	if profile.Legacy {
++		return map[string]any{
++			"id":      entry.ID,
++			"name":    entry.Title,
++			"region":  entry.Region,
++			"summary": entry.Summary,
++			"ts":      entry.UpdatedAt.UTC().Unix(),
++			"img":     url,
++			"tags":    tags,
++		}
++	}
+ 	return map[string]any{
+ 		"id":         entry.ID,
+ 		"title":      entry.Title,
+@@ -22,10 +35,10 @@ func renderEntry(entry Entry, profile clientProfile, requestedWidth int) map[str
+ 		"summary":    entry.Summary,
+ 		"updated_at": formatStamp(entry.UpdatedAt),
+ 		"image": map[string]any{
+-			"url":   imageURL(entry.ID, width),
++			"url":   url,
+ 			"width": width,
+ 		},
+-		"tags": entry.Tags,
++		"tags": tags,
+ 	}
+ }
+ 
+diff --git a/workspace/validation.go b/workspace/validation.go
+index 23c90f8..cd3e962 100644
+--- a/workspace/validation.go
++++ b/workspace/validation.go
+@@ -9,6 +9,8 @@ import (
+ 	"strings"
+ )
+ 
++const maxPageLimit = 50
++
+ // listParams is the validated shape of one list request after
+ // client defaults and query parameters are combined.
+ type listParams struct {
+@@ -17,37 +19,77 @@ type listParams struct {
+ 	Cursor string
+ }
+ 
+-// parseListParams combines the client profile defaults with the
+-// limit, img_w and cursor query parameters.
+-func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError) {
+-	params := listParams{
+-		Limit:  profile.DefaultLimit,
+-		Width:  profile.ImageWidth,
+-		Cursor: q.Get("cursor"),
++// parseLimitParam parses an explicit limit (or legacy page_size),
++// clamping valid values to maxPageLimit and rejecting non-numeric
++// or < 1 values with 400 invalid_limit.
++func parseLimitParam(q url.Values, defaultLimit int) (int, *apiError) {
++	raw, ok := firstQueryValue(q, "limit", "page_size")
++	if !ok {
++		return defaultLimit, nil
+ 	}
+-	if raw := q.Get("limit"); raw != "" {
+-		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+-			params.Limit = parsed
++	parsed, err := strconv.Atoi(raw)
++	if err != nil || parsed < 1 {
++		return 0, &apiError{
++			Status:  http.StatusBadRequest,
++			Code:    "invalid_limit",
++			Message: "limit must be a positive integer",
+ 		}
+ 	}
+-	if raw := q.Get("img_w"); raw != "" {
+-		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+-			params.Width = parsed
++	if parsed > maxPageLimit {
++		parsed = maxPageLimit
++	}
++	return parsed, nil
++}
++
++// parseImageWidthParam parses an explicit img_w (or legacy img),
++// rejecting non-numeric or < 1 values with 400 invalid_image_width.
++func parseImageWidthParam(q url.Values, defaultWidth int) (int, *apiError) {
++	raw, ok := firstQueryValue(q, "img_w", "img")
++	if !ok {
++		return defaultWidth, nil
++	}
++	parsed, err := strconv.Atoi(raw)
++	if err != nil || parsed < 1 {
++		return 0, &apiError{
++			Status:  http.StatusBadRequest,
++			Code:    "invalid_image_width",
++			Message: "img_w must be a positive integer",
+ 		}
+ 	}
+-	return params, nil
++	return parsed, nil
+ }
+ 
+-// parseDetailWidth resolves the image width for a detail request
+-// from the img_w parameter and the profile default.
+-func parseDetailWidth(q url.Values, profile clientProfile) (int, *apiError) {
+-	width := profile.ImageWidth
+-	if raw := q.Get("img_w"); raw != "" {
+-		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+-			width = parsed
++func firstQueryValue(q url.Values, keys ...string) (string, bool) {
++	for _, k := range keys {
++		if vals, exists := q[k]; exists && len(vals) > 0 {
++			return vals[0], true
+ 		}
+ 	}
+-	return width, nil
++	return "", false
++}
++
++// parseListParams combines the client profile defaults with the
++// limit (or page_size), img_w (or img) and cursor query parameters.
++func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError) {
++	limit, apiErr := parseLimitParam(q, profile.DefaultLimit)
++	if apiErr != nil {
++		return listParams{}, apiErr
++	}
++	width, apiErr := parseImageWidthParam(q, profile.ImageWidth)
++	if apiErr != nil {
++		return listParams{}, apiErr
++	}
++	return listParams{
++		Limit:  limit,
++		Width:  width,
++		Cursor: q.Get("cursor"),
++	}, nil
++}
++
++// parseDetailWidth resolves the image width for a detail request
++// from the img_w (or legacy img) parameter and the profile default.
++func parseDetailWidth(q url.Values, profile clientProfile) (int, *apiError) {
++	return parseImageWidthParam(q, profile.ImageWidth)
+ }
+ 
+ // createEntryRequest is the accepted body for record creation.
