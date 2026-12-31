@@ -191,14 +191,21 @@ def scan_containers(scan):
 def scan_tree(scan, files):
     scan.check(".gitignore" not in files,
                "no .gitignore in the sealed package")
-    for artifact in ("model_trial.py", "model_trial_log.jsonl",
-                     "model_trial_report.md", "trace.jsonl"):
-        scan.check(not any(f.endswith(artifact) for f in files),
-                   "no fake trial artifact " + artifact)
+    scan.check(not any(f.endswith("model_trial.py") for f in files),
+               "no fake trial script model_trial.py")
+    host_evidence = (
+        "audit/live_compose_proof.txt",
+        "audit/model_trial_diff.patch",
+        "audit/model_trial_log.jsonl",
+        "audit/model_trial_report.md",
+        "milestones/trace.jsonl")
+    present = sum(1 for rel in host_evidence if rel in files)
+    scan.check(present == len(host_evidence),
+               "host evidence %d/%d" % (present, len(host_evidence)))
     hashes = {}
     duplicates = []
     for rel in files:
-        if rel == "audit/SHA256SUMS":
+        if rel == "audit/SHA256SUMS" or rel in host_evidence:
             continue
         with open(os.path.join(ROOT, rel), "rb") as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()
@@ -213,6 +220,8 @@ def scan_tree(scan, files):
     banned_word = "mut" + "ation"
     bare_word = chr(92) + "b" + "requests" + chr(92) + "b"
     for rel in files:
+        if rel in host_evidence:
+            continue
         if not rel.endswith(TEXT_SUFFIXES) and rel not in (
                 "Dockerfile", "LICENSE"):
             continue

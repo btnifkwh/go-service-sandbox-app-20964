@@ -41,12 +41,10 @@ OK compose verify has no meta script live_verify
 OK compose verify has no meta script compose_verify
 OK compose verify has no meta script run_matrix
 OK no .gitignore in the sealed package
-OK no fake trial artifact model_trial.py
-OK no fake trial artifact model_trial_log.jsonl
-OK no fake trial artifact model_trial_report.md
-OK no fake trial artifact trace.jsonl
+OK no fake trial script model_trial.py
+OK host evidence 5/5
 OK zero duplicate files
-OK text scan clean across 70 files
+OK text scan clean across 75 files
 OK starter modules 21 >= 12
 OK starter source bytes 69117 >= 53248
 OK duplicate line rate 0.1609 <= 0.20

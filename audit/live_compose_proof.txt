@@ -1,0 +1,99 @@
+# Live Docker Verification Proof (#20964 V3.0.0)
+
+- Static AST Reachability: {'skipped': True, 'orphans': []}
+- Exact Duplicate Code/SQL Files: 0
+- Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.41
+- Solve Container Isolation: True
+
+## NOP (Untouched Starter)
+- runner: live_docker_compose
+- verify_rc: 1
+- tail:
+4nop-db-1 Healthy 
+ Container v3live20964nop-db-1 Waiting 
+ Container v3live20964nop-cache-1 Waiting 
+ Container v3live20964nop-api-1 Waiting 
+ Container v3live20964nop-api-1 Healthy 
+ Container v3live20964nop-db-1 Healthy 
+ Container v3live20964nop-cache-1 Healthy 
+ Container v3live20964nop-verify-run-c39e802c0de3 Creating 
+ Container v3live20964nop-verify-run-c39e802c0de3 Created
+--- STDOUT ---
+s=200 bytes=5814 latency_ms=0.82 trace=trace-bda300c265a10365
+2026/12/31 06:59:15 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.57 trace=trace-2e30b9cbeebe8815
+2026/12/31 06:59:15 request method=GET path=/v1/entries status=200 bytes=5814 latency_ms=0.68 trace=trace-aa5607343ab238a2
+2026/12/31 06:59:15 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.49 trace=trace-6005ba0ecb6340d6
+2026/12/31 06:59:15 request method=GET path=/v1/entries status=200 bytes=5814 latency_ms=0.73 trace=trace-ddb0be33c3624c98
+2026/12/31 06:59:15 request method=GET path=/v1/entries status=200 bytes=2932 latency_ms=0.63 trace=trace-860dd0848ef26d13
+interaction p95 latency measured 4.746ms over 120 requests
+PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
+verifier label=live passed=9 failed=27 total=36
+    verifier_test.go:33: workspace contract suites exited 1
+--- FAIL: TestWorkspaceContract (143.49s)
+FAIL
+FAIL	sandbox.local/verifier	143.496s
+FAIL
+
+## Oracle Reference Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- live_pg_proof:
+4
+984
+- live_redis_proof:
+7
+total_commands_processed:180
+keyspace_hits:0
+keyspace_misses:13
+- tail:
+ainer v3live20964oracle-db-1 Waiting 
+ Container v3live20964oracle-cache-1 Waiting 
+ Container v3live20964oracle-api-1 Waiting 
+ Container v3live20964oracle-db-1 Healthy 
+ Container v3live20964oracle-api-1 Healthy 
+ Container v3live20964oracle-cache-1 Healthy 
+ Container v3live20964oracle-verify-run-a2d4558b18cc Creating 
+ Container v3live20964oracle-verify-run-a2d4558b18cc Created
+--- STDOUT ---
+73
+2026/12/31 07:02:44 request method=GET path=/v1/entries status=200 bytes=5721 latency_ms=0.62 trace=trace-99a20b1f536f15a3
+2026/12/31 07:02:44 request method=GET path=/v1/entries status=200 bytes=2479 latency_ms=10.95 trace=trace-bd30bf0ca32a3a6e
+2026/12/31 07:02:44 request method=GET path=/v1/entries status=200 bytes=5761 latency_ms=9.26 trace=trace-55121cba5a106617
+2026/12/31 07:02:44 request method=GET path=/v1/entries status=200 bytes=2909 latency_ms=0.52 trace=trace-054c9f4a9f4cd222
+2026/12/31 07:02:44 request method=GET path=/v1/entries status=200 bytes=5721 latency_ms=0.68 trace=trace-12f28993daaa160c
+2026/12/31 07:02:44 request method=GET path=/v1/entries status=200 bytes=2479 latency_ms=0.51 trace=trace-f0a4a08e2f1eb118
+interaction p95 latency measured 9.809ms over 120 requests
+PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
+verifier label=live passed=36 failed=0 total=36
+--- PASS: TestWorkspaceContract (103.47s)
+PASS
+ok  	sandbox.local/verifier	103.478s
+
+## Alternative Independent Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- tail:
+4alt-db-1 Healthy 
+ Container v3live20964alt-db-1 Waiting 
+ Container v3live20964alt-cache-1 Waiting 
+ Container v3live20964alt-api-1 Waiting 
+ Container v3live20964alt-cache-1 Healthy 
+ Container v3live20964alt-api-1 Healthy 
+ Container v3live20964alt-db-1 Healthy 
+ Container v3live20964alt-verify-run-cb78068a4713 Creating 
+ Container v3live20964alt-verify-run-cb78068a4713 Created
+--- STDOUT ---
+a69f4
+2026/12/31 07:05:38 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=1.35 trace=trace-5478eaeb866cb165
+2026/12/31 07:05:38 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=1.16 trace=trace-889632610e022f14
+2026/12/31 07:05:38 request method=GET path=/v1/entries status=200 bytes=5729 latency_ms=1.50 trace=trace-cc4a605413fb3478
+2026/12/31 07:05:38 request method=GET path=/v1/entries status=200 bytes=2875 latency_ms=1.11 trace=trace-34d5b67681195890
+2026/12/31 07:05:38 request method=GET path=/v1/entries status=200 bytes=5689 latency_ms=1.54 trace=trace-13d19adcda79008e
+2026/12/31 07:05:38 request method=GET path=/v1/entries status=200 bytes=2445 latency_ms=4.47 trace=trace-451bd8365df74121
+interaction p95 latency measured 6.693ms over 120 requests
+PASS interaction/p95_latency_under_150ms requests=120 budget_ms=150
+verifier label=live passed=36 failed=0 total=36
+--- PASS: TestWorkspaceContract (81.22s)
+PASS
+ok  	sandbox.local/verifier	81.226s
