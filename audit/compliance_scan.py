@@ -178,8 +178,14 @@ def scan_containers(scan):
                "compose pins redis:7.2-alpine")
     scan.check("REQUIRE_LIVE_INFRA" in compose,
                "compose verify runs the live infrastructure check")
-    scan.check("audit/live_verify.py" in compose,
-               "compose verify judges the staged workspace state")
+    verify_section = compose.split("  verify:", 1)[-1]
+    scan.check('command: ["go", "test", "-count=1", "-v", "."]'
+               in verify_section,
+               "compose verify runs go test on the staged workspace")
+    for meta in ("verify_all", "live_verify", "compose_verify",
+                 "run_matrix"):
+        scan.check(meta not in verify_section,
+                   "compose verify has no meta script " + meta)
 
 
 def scan_tree(scan, files):

@@ -2,11 +2,11 @@
 #   docker compose build
 #   docker compose run --rm verify
 #   docker compose down -v --remove-orphans
-# All services share one internal network. The verify service
-# judges the mounted workspace exactly as staged, against the real
-# Postgres and Redis containers over that network: the shipped
-# baseline exits nonzero and a correct repair exits 0. The full
-# package audit pipeline is audit/verify_all.sh, run locally.
+# All services share one internal network. The verify service runs
+# the Go test suite directly against the mounted workspace exactly
+# as staged, against the real Postgres and Redis containers over
+# that network: the shipped baseline exits nonzero and a correct
+# repair exits 0. The full package audit pipeline is run locally.
 services:
   db:
     image: postgres:16.4-alpine
@@ -89,7 +89,7 @@ services:
         condition: service_healthy
       api:
         condition: service_healthy
-    working_dir: /workspace
+    working_dir: /workspace/verifier
     volumes:
       - .:/workspace
     environment:
@@ -97,7 +97,7 @@ services:
       REDIS_URL: redis://cache:6379/0
       API_BASE_URL: http://api:8080
       REQUIRE_LIVE_INFRA: "1"
-    command: ["python3", "-B", "audit/live_verify.py"]
+    command: ["go", "test", "-count=1", "-v", "."]
     networks:
       - entries_internal
 

@@ -45,7 +45,7 @@ verifier:
   report: contract_report.json
 audit:
   verify: audit/verify_all.sh
-  live_verify: audit/live_verify.py
+  live_test: verifier/verifier_test.go
   manifest: audit/SHA256SUMS
   compliance_scan: audit/compliance_scan.py
   spdx_inventory: spdx_inventory.json

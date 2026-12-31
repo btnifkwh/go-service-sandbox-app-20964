@@ -29,7 +29,8 @@ docker compose down -v --remove-orphans
 Services: `db` is postgres:16.4-alpine with the schema in
 `db/init/`, `cache` is redis:7.2-alpine, `api` and `solve` run the
 workspace service wired to both through `DATABASE_URL` and
-`REDIS_URL`, and `verify` runs `python3 -B audit/live_verify.py`
+`REDIS_URL`, and `verify` runs `go test -count=1 -v .` in the
+`verifier/` module
 with the package mounted and `REQUIRE_LIVE_INFRA=1`, so whichever
 workspace state is staged is exercised cross container against the
 live database and cache. The whole package audit, proving the

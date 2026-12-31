@@ -198,16 +198,24 @@ func main() {
 	var extraEnv multiFlag
 	flag.Var(&extraEnv, "env", "extra KEY=VALUE environment for the workspace process, repeatable")
 	flag.Parse()
+	os.Exit(runVerifier(*workspace, *reportPath, *label, extraEnv))
+}
 
-	abs, err := filepath.Abs(*workspace)
+// runVerifier builds the workspace exactly as staged and runs every
+// contract suite against it. It returns 0 only when all checks pass,
+// so the shipped baseline fails and a correct repair passes. The
+// compose verify service reaches it through go test, and the offline
+// audit reaches it through the verifier binary.
+func runVerifier(workspace, reportPath, label string, extraEnv []string) int {
+	abs, err := filepath.Abs(workspace)
 	if err != nil {
 		fmt.Println("FAIL verifier/workspace", err)
-		os.Exit(1)
+		return 1
 	}
 	bin, err := buildWorkspace(abs)
 	if err != nil {
 		fmt.Println("FAIL verifier/build", err)
-		os.Exit(1)
+		return 1
 	}
 	defer func() { _ = os.RemoveAll(filepath.Dir(bin)) }()
 	h := &harness{bin: bin, extraEnv: extraEnv, client: &http.Client{Timeout: 10 * time.Second}}
@@ -224,13 +232,13 @@ func main() {
 			fmt.Println("FAIL verifier/start", suite.name, err)
 			h.stop()
 			_ = os.RemoveAll(filepath.Dir(bin))
-			os.Exit(1)
+			return 1
 		}
 		suite.run(h)
 	}
 	h.stop()
 
-	rep := report{Label: *label, Checks: h.results}
+	rep := report{Label: label, Checks: h.results}
 	for _, r := range h.results {
 		rep.Total++
 		if r.Pass {
@@ -240,20 +248,21 @@ func main() {
 		}
 	}
 	fmt.Printf("verifier label=%s passed=%d failed=%d total=%d\n", rep.Label, rep.Passed, rep.Failed, rep.Total)
-	if *reportPath != "" {
+	if reportPath != "" {
 		raw, _ := json.MarshalIndent(rep, "", "  ")
 		raw = append(raw, '\n')
-		if err := os.WriteFile(*reportPath, raw, 0o644); err != nil {
+		if err := os.WriteFile(reportPath, raw, 0o644); err != nil {
 			fmt.Println("FAIL verifier/report", err)
 			_ = os.RemoveAll(filepath.Dir(bin))
-			os.Exit(1)
+			return 1
 		}
-		fmt.Printf("report written to %s\n", *reportPath)
+		fmt.Printf("report written to %s\n", reportPath)
 	}
 	_ = os.RemoveAll(filepath.Dir(bin))
 	if rep.Failed > 0 {
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // multiFlag collects repeatable -env values.

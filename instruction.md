@@ -162,6 +162,7 @@ contract, whatever its internals. `sh audit/verify_all.sh` runs the
 whole pipeline: structure, checksum manifest, compliance and SPDX
 scan, the baseline, reference, alternative and negative control
 variants in scratch copies. Under `docker compose run --rm verify`,
-`audit/live_verify.py` instead judges the mounted workspace as
-staged against the live Postgres and Redis containers, so the
-baseline fails and a repaired workspace passes.
+the `go test` suite in `verifier/` instead judges the mounted
+workspace as staged against the live Postgres and Redis
+containers, so the baseline fails and a repaired workspace
+passes.

@@ -49,7 +49,7 @@ REQUIRED = (
     "solution/alt_impl/apply_alt_impl.sh",
     "audit/verify_all.sh", "audit/verify_all.py",
     "audit/compliance_scan.py", "audit/make_manifest.py",
-    "audit/live_verify.py",
+    "verifier/verifier_test.go",
     "audit/checkpoint_check.py",
     "audit/controls/hardcoded_first_page.patch",
     "audit/controls/idempotency_shortcut.patch",
