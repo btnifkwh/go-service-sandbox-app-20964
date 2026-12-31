@@ -22,7 +22,7 @@ The workspace module pins two third party drivers in
 `workspace/go.sum`: the pgx Postgres driver and the go-redis
 client. The verifier module uses only the Go standard library.
 Container stages pin golang:1.23.4-alpine3.21,
-postgres:16.4-alpine and redis:7.2-alpine. The dependency stage of
+postgres:16.4-alpine and redis:7.2.4-alpine. The dependency stage of
 the Dockerfile downloads the locked modules into a cache that later
 stages reuse with the proxy disabled.
 
@@ -34,7 +34,7 @@ stages reuse with the proxy disabled.
 | github.com/redis/go-redis/v9 | v9.7.0 | BSD 2-Clause License | BSD-2-Clause |
 | Build, runtime and verify base image | golang:1.23.4-alpine3.21 | BSD 3-Clause License | BSD-3-Clause |
 | Database image | postgres:16.4-alpine | PostgreSQL License | PostgreSQL |
-| Cache image | redis:7.2-alpine | BSD 3-Clause License | BSD-3-Clause |
+| Cache image | redis:7.2.4-alpine | BSD 3-Clause License | BSD-3-Clause |
 
 Every direct and transitive Go module is listed with its SPDX
 identifier in `spdx_inventory.json` at the package root, with a

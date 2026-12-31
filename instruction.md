@@ -34,7 +34,7 @@ replays from a known state.
 
 `docker-compose.yml` runs five services on one internal network:
 `db` (postgres:16.4-alpine, schema in `db/init/`), `cache`
-(redis:7.2-alpine), `api` and `solve` (the workspace service wired
+(redis:7.2.4-alpine), `api` and `solve` (the workspace service wired
 to both), and `verify` (which judges the mounted workspace exactly
 as staged against the real database and cache containers, exiting
 nonzero on the shipped baseline and 0 on a correct repair).

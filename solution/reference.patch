@@ -36,14 +36,27 @@ index fc54dab..2cb8204 100644
  	a.cache.IncrCounter(r.Context(), "bookmark_writes")
  	writeJSON(w, http.StatusCreated, renderBookmark(mark, false))
 diff --git a/workspace/errors.go b/workspace/errors.go
-index 583c7c5..d84f19e 100644
+index 0f5a60a..d84f19e 100644
 --- a/workspace/errors.go
 +++ b/workspace/errors.go
-@@ -66,10 +66,13 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
+@@ -10,8 +10,13 @@ import (
+ // constants so the wire values stay spelled one way everywhere.
+ const (
+ 	codeInvalidCursor    = "invalid_cursor"
++	codeInvalidLimit     = "invalid_limit"
++	codeInvalidImageW    = "invalid_image_width"
++	codeMissingIdemKey   = "missing_idempotency_key"
+ 	codeValidationFailed = "validation_failed"
++	codeIdempotencyClash = "idempotency_conflict"
+ 	codeNotFound         = "not_found"
++	codeMethodNotAllowed = "method_not_allowed"
+ 	codeInternal         = "internal_error"
+ )
+ 
+@@ -61,9 +66,13 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
  // writeError sends one failure response for the request. The trace
  // identifier travels with the request context for log correlation.
  func writeError(w http.ResponseWriter, r *http.Request, err *apiError) {
--	_ = traceIDFrom(r.Context())
 -	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 -	w.WriteHeader(err.Status)
 -	fmt.Fprintln(w, err.Message)
@@ -58,10 +71,16 @@ index 583c7c5..d84f19e 100644
  
  // writeInternal logs the underlying failure server side and answers
 diff --git a/workspace/etag.go b/workspace/etag.go
-index 0f3a5e0..36f2808 100644
+index bea20c3..36f2808 100644
 --- a/workspace/etag.go
 +++ b/workspace/etag.go
-@@ -11,10 +11,10 @@ import (
+@@ -5,16 +5,36 @@ import (
+ 	"encoding/hex"
+ 	"fmt"
+ 	"net/http"
++	"strings"
+ )
+ 
  // computeETag derives the validator for one rendered representation
  // from the record identity and its update stamp.
  func computeETag(entry Entry, profile clientProfile, width int) string {
@@ -70,11 +89,29 @@ index 0f3a5e0..36f2808 100644
 +		entry.ID, entry.UpdatedAt.Unix(), profile.Name,
 +		profile.Legacy, width, entry.Title)
  	sum := sha256.Sum256([]byte(seed))
--	_ = profile
--	_ = width
  	return `"` + hex.EncodeToString(sum[:12]) + `"`
  }
  
++// etagMatches compares an If-None-Match header value against the
++// current validator, accepting the weak prefix and list forms HTTP
++// clients are allowed to send.
++func etagMatches(headerValue, etag string) bool {
++	if headerValue == "" || etag == "" {
++		return false
++	}
++	for _, candidate := range strings.Split(headerValue, ",") {
++		candidate = strings.TrimSpace(candidate)
++		candidate = strings.TrimPrefix(candidate, "W/")
++		if candidate == "*" || candidate == etag {
++			return true
++		}
++	}
++	return false
++}
++
+ // setCacheHeaders writes the validator and revalidation policy for
+ // a detail response.
+ func setCacheHeaders(w http.ResponseWriter, etag string) {
 diff --git a/workspace/handlers.go b/workspace/handlers.go
 index b4a0f1c..d554a1d 100644
 --- a/workspace/handlers.go
@@ -196,10 +233,49 @@ index b4a0f1c..d554a1d 100644
 +	return !strings.Contains(rest, "/")
 +}
 diff --git a/workspace/idempotency.go b/workspace/idempotency.go
-index e4604e7..6ff5454 100644
+index 325eba9..6ff5454 100644
 --- a/workspace/idempotency.go
 +++ b/workspace/idempotency.go
-@@ -70,3 +70,26 @@ func normalizeKey(raw string) string {
+@@ -7,7 +7,10 @@ import (
+ 	"sync"
+ )
+ 
+-// bookmarkFingerprint hashes the content of a bookmark write.
++// bookmarkFingerprint hashes the semantic content of a bookmark
++// write. Two writes with the same key and the same fingerprint are
++// the same logical operation; the same key with a different
++// fingerprint is a client error.
+ func bookmarkFingerprint(entryID, userRef, note string) string {
+ 	sum := sha256.Sum256([]byte(strings.Join(
+ 		[]string{entryID, userRef, note}, "\x00")))
+@@ -20,7 +23,10 @@ type ledgerRecord struct {
+ 	Bookmark    Bookmark
+ }
+ 
+-// idempotencyLedger remembers bookmark writes by client key.
++// idempotencyLedger remembers bookmark writes by client supplied
++// key for the life of the process. The Postgres backend mirrors the
++// same records into its idempotency_keys table, and Redis keeps an
++// operator visible copy when configured.
+ type idempotencyLedger struct {
+ 	mu      sync.Mutex
+ 	records map[string]ledgerRecord
+@@ -30,6 +36,14 @@ func newIdempotencyLedger() *idempotencyLedger {
+ 	return &idempotencyLedger{records: map[string]ledgerRecord{}}
+ }
+ 
++// lookup returns the remembered record for a key, if any.
++func (l *idempotencyLedger) lookup(key string) (ledgerRecord, bool) {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	record, ok := l.records[key]
++	return record, ok
++}
++
+ // record stores the outcome of a bookmark write under its key.
+ func (l *idempotencyLedger) record(key, fingerprint string, mark Bookmark) {
+ 	if strings.TrimSpace(key) == "" {
+@@ -56,3 +70,26 @@ func normalizeKey(raw string) string {
  	}
  	return key
  }
@@ -227,14 +303,18 @@ index e4604e7..6ff5454 100644
 +	return mark, false, false, nil
 +}
 diff --git a/workspace/images.go b/workspace/images.go
-index f0bea1b..b1612b3 100644
+index 1204353..b1612b3 100644
 --- a/workspace/images.go
 +++ b/workspace/images.go
-@@ -16,7 +16,11 @@ func imageURL(entryID string, width int) string {
- // width. The ladder is small enough to scan linearly, and the scan
- // keeps the selection rule in one obvious place.
+@@ -12,8 +12,15 @@ func imageURL(entryID string, width int) string {
+ 	return fmt.Sprintf("/img/%s/%d.jpg", entryID, width)
+ }
+ 
+-// negotiateWidth selects a rendition width.
++// negotiateWidth selects the rendition served for a requested
++// width. The ladder is small enough to scan linearly, and the scan
++// keeps the selection rule in one obvious place.
  func negotiateWidth(requested int) int {
--	_ = requested
 +	for _, width := range imageWidths {
 +		if width >= requested {
 +			return width
@@ -504,10 +584,21 @@ index 434d136..f2c5b3f 100644
  
  func (s *memoryStore) ByID(ctx context.Context, id string) (Entry, bool, error) {
 diff --git a/workspace/validation.go b/workspace/validation.go
-index a4e2805..0760741 100644
+index 23c90f8..0760741 100644
 --- a/workspace/validation.go
 +++ b/workspace/validation.go
-@@ -29,16 +29,35 @@ func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError
+@@ -9,6 +9,10 @@ import (
+ 	"strings"
+ )
+ 
++// maxPageSize bounds one list response regardless of what a client
++// asks for, protecting weak network readers from huge payloads.
++const maxPageSize = 50
++
+ // listParams is the validated shape of one list request after
+ // client defaults and query parameters are combined.
+ type listParams struct {
+@@ -25,15 +29,34 @@ func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError
  		Width:  profile.ImageWidth,
  		Cursor: q.Get("cursor"),
  	}
@@ -522,11 +613,8 @@ index a4e2805..0760741 100644
 +		}
 +		if widthRaw == "" {
 +			widthRaw = q.Get("img")
- 		}
- 	}
--	if raw := q.Get("img_w"); raw != "" {
--		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
--			params.Width = parsed
++		}
++	}
 +	if limitRaw != "" {
 +		parsed, err := strconv.Atoi(limitRaw)
 +		if err != nil || parsed < 1 {
@@ -538,18 +626,20 @@ index a4e2805..0760741 100644
 +			params.Limit = maxPageSize
  		}
  	}
+-	if raw := q.Get("img_w"); raw != "" {
+-		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+-			params.Width = parsed
 +	if widthRaw != "" {
 +		parsed, err := strconv.Atoi(widthRaw)
 +		if err != nil || parsed < 1 {
 +			return params, newAPIError(http.StatusBadRequest,
 +				codeInvalidImageW, "img_w must be a positive integer")
-+		}
+ 		}
 +		params.Width = parsed
-+	}
+ 	}
  	return params, nil
  }
- 
-@@ -46,10 +65,17 @@ func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError
+@@ -42,10 +65,17 @@ func parseListParams(q url.Values, profile clientProfile) (listParams, *apiError
  // from the img_w parameter and the profile default.
  func parseDetailWidth(q url.Values, profile clientProfile) (int, *apiError) {
  	width := profile.ImageWidth

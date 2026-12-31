@@ -27,7 +27,7 @@ docker compose down -v --remove-orphans
 ```
 
 Services: `db` is postgres:16.4-alpine with the schema in
-`db/init/`, `cache` is redis:7.2-alpine, `api` and `solve` run the
+`db/init/`, `cache` is redis:7.2.4-alpine, `api` and `solve` run the
 workspace service wired to both through `DATABASE_URL` and
 `REDIS_URL`, and `verify` runs `go test -count=1 -v .` in the
 `verifier/` module

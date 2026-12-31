@@ -41,10 +41,35 @@ index fc54dab..07010fc 100644
  
  // listBookmarks returns every bookmark stored for one entry.
 diff --git a/workspace/errors.go b/workspace/errors.go
-index 583c7c5..471f770 100644
+index 0f5a60a..acf4ced 100644
 --- a/workspace/errors.go
 +++ b/workspace/errors.go
-@@ -65,11 +65,28 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
+@@ -6,14 +6,16 @@ import (
+ 	"net/http"
+ )
+ 
+-// Error codes the API contract names. Handlers reference these
+-// constants so the wire values stay spelled one way everywhere.
+-const (
+-	codeInvalidCursor    = "invalid_cursor"
+-	codeValidationFailed = "validation_failed"
+-	codeNotFound         = "not_found"
+-	codeInternal         = "internal_error"
+-)
++// Wire error codes, one declaration per contract value.
++const codeInvalidCursor = "invalid_cursor"
++const codeInvalidLimit = "invalid_limit"
++const codeInvalidImageW = "invalid_image_width"
++const codeMissingIdemKey = "missing_idempotency_key"
++const codeValidationFailed = "validation_failed"
++const codeIdempotencyClash = "idempotency_conflict"
++const codeNotFound = "not_found"
++const codeMethodNotAllowed = "method_not_allowed"
++const codeInternal = "internal_error"
+ 
+ // apiError pairs an HTTP status with a stable machine readable code
+ // and a human readable message.
+@@ -60,10 +62,28 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
  
  // writeError sends one failure response for the request. The trace
  // identifier travels with the request context for log correlation.
@@ -57,7 +82,6 @@ index 583c7c5..471f770 100644
 +}
 +
  func writeError(w http.ResponseWriter, r *http.Request, err *apiError) {
--	_ = traceIDFrom(r.Context())
 -	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 -	w.WriteHeader(err.Status)
 -	fmt.Fprintln(w, err.Message)
@@ -78,10 +102,10 @@ index 583c7c5..471f770 100644
  
  // writeInternal logs the underlying failure server side and answers
 diff --git a/workspace/etag.go b/workspace/etag.go
-index 0f3a5e0..96cb240 100644
+index bea20c3..948271d 100644
 --- a/workspace/etag.go
 +++ b/workspace/etag.go
-@@ -1,21 +1,22 @@
+@@ -1,25 +1,47 @@
  package main
  
  import (
@@ -91,7 +115,7 @@ index 0f3a5e0..96cb240 100644
 +	"hash/fnv"
  	"net/http"
 +	"strconv"
- 	"strings"
++	"strings"
  )
  
 -// computeETag derives the validator for one rendered representation
@@ -102,8 +126,6 @@ index 0f3a5e0..96cb240 100644
  func computeETag(entry Entry, profile clientProfile, width int) string {
 -	seed := fmt.Sprintf("%s|%d", entry.ID, entry.UpdatedAt.Unix())
 -	sum := sha256.Sum256([]byte(seed))
--	_ = profile
--	_ = width
 -	return `"` + hex.EncodeToString(sum[:12]) + `"`
 +	h := fnv.New64a()
 +	fmt.Fprintf(h, "%s/%d/%s/%v/%d/%s/%s",
@@ -112,7 +134,38 @@ index 0f3a5e0..96cb240 100644
 +	return strconv.Quote(strconv.FormatUint(h.Sum64(), 36))
  }
  
- // etagMatches compares an If-None-Match header value against the
+-// setCacheHeaders writes the validator and revalidation policy for
+-// a detail response.
++// etagMatches tokenizes the conditional header on commas and
++// reports whether any token names the current representation.
++func etagMatches(headerValue, etag string) bool {
++	if etag == "" {
++		return false
++	}
++	tokens := strings.FieldsFunc(headerValue, func(r rune) bool {
++		return r == ',' || r == ' ' || r == '	'
++	})
++	for _, token := range tokens {
++		switch strings.TrimPrefix(token, "W/") {
++		case "*", etag:
++			return true
++		}
++	}
++	return false
++}
++
++// setCacheHeaders stamps detail responses for revalidation.
+ func setCacheHeaders(w http.ResponseWriter, etag string) {
+-	w.Header().Set("ETag", etag)
+-	w.Header().Set("Cache-Control", "private, must-revalidate")
+-	w.Header().Add("Vary", headerClientClass)
+-	w.Header().Add("Vary", headerClientVersion)
++	header := w.Header()
++	header.Add("Vary", headerClientVersion)
++	header.Add("Vary", headerClientClass)
++	header.Set("Cache-Control", "private, must-revalidate")
++	header.Set("ETag", etag)
+ }
 diff --git a/workspace/handlers.go b/workspace/handlers.go
 index b4a0f1c..18413b7 100644
 --- a/workspace/handlers.go
@@ -243,10 +296,47 @@ index b4a0f1c..18413b7 100644
 +	writeError(w, r, errNotFound("route"))
 +}
 diff --git a/workspace/idempotency.go b/workspace/idempotency.go
-index e4604e7..cfefd95 100644
+index 325eba9..f4d5573 100644
 --- a/workspace/idempotency.go
 +++ b/workspace/idempotency.go
-@@ -70,3 +70,25 @@ func normalizeKey(raw string) string {
+@@ -7,7 +7,7 @@ import (
+ 	"sync"
+ )
+ 
+-// bookmarkFingerprint hashes the content of a bookmark write.
++// bookmarkFingerprint digests a bookmark write payload.
+ func bookmarkFingerprint(entryID, userRef, note string) string {
+ 	sum := sha256.Sum256([]byte(strings.Join(
+ 		[]string{entryID, userRef, note}, "\x00")))
+@@ -20,7 +20,7 @@ type ledgerRecord struct {
+ 	Bookmark    Bookmark
+ }
+ 
+-// idempotencyLedger remembers bookmark writes by client key.
++// idempotencyLedger is the in process claim table.
+ type idempotencyLedger struct {
+ 	mu      sync.Mutex
+ 	records map[string]ledgerRecord
+@@ -30,6 +30,18 @@ func newIdempotencyLedger() *idempotencyLedger {
+ 	return &idempotencyLedger{records: map[string]ledgerRecord{}}
+ }
+ 
++// lookup fetches a prior claim without mutating the table.
++func (l *idempotencyLedger) lookup(key string) (ledgerRecord, bool) {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	found, present := l.records[strings.TrimSpace(key)]
++	if !present {
++		return ledgerRecord{}, false
++	}
++	found.Bookmark = found.Bookmark.Clone()
++	return found, true
++}
++
+ // record stores the outcome of a bookmark write under its key.
+ func (l *idempotencyLedger) record(key, fingerprint string, mark Bookmark) {
+ 	if strings.TrimSpace(key) == "" {
+@@ -56,3 +68,25 @@ func normalizeKey(raw string) string {
  	}
  	return key
  }
@@ -273,7 +363,7 @@ index e4604e7..cfefd95 100644
 +	return mark, false, false, nil
 +}
 diff --git a/workspace/images.go b/workspace/images.go
-index f0bea1b..0748ae7 100644
+index 1204353..e4375f7 100644
 --- a/workspace/images.go
 +++ b/workspace/images.go
 @@ -1,6 +1,9 @@
@@ -287,11 +377,13 @@ index f0bea1b..0748ae7 100644
  
  // imageWidths lists every rendition the media pipeline produces, in
  // ascending order. Negotiation picks from this fixed ladder and
-@@ -16,8 +19,13 @@ func imageURL(entryID string, width int) string {
- // width. The ladder is small enough to scan linearly, and the scan
- // keeps the selection rule in one obvious place.
+@@ -12,9 +15,15 @@ func imageURL(entryID string, width int) string {
+ 	return fmt.Sprintf("/img/%s/%d.jpg", entryID, width)
+ }
+ 
+-// negotiateWidth selects a rendition width.
++// negotiateWidth binary searches the rendition ladder.
  func negotiateWidth(requested int) int {
--	_ = requested
 -	return largestWidth()
 +	idx := sort.Search(len(imageWidths), func(i int) bool {
 +		return imageWidths[i] >= requested
@@ -462,10 +554,20 @@ index 5aa7cc7..a68ce31 100644
  
  // renderBookmarkList wraps bookmarks in their listing envelope.
 diff --git a/workspace/validation.go b/workspace/validation.go
-index a4e2805..9913ed6 100644
+index 23c90f8..997b279 100644
 --- a/workspace/validation.go
 +++ b/workspace/validation.go
-@@ -21,37 +21,64 @@ type listParams struct {
+@@ -9,6 +9,9 @@ import (
+ 	"strings"
+ )
+ 
++// Page ceiling applied by the list parameter parser.
++const maxPageSize int = 50
++
+ // listParams is the validated shape of one list request after
+ // client defaults and query parameters are combined.
+ type listParams struct {
+@@ -17,37 +20,64 @@ type listParams struct {
  	Cursor string
  }
  

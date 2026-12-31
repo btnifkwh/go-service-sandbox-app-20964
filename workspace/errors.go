@@ -10,13 +10,8 @@ import (
 // constants so the wire values stay spelled one way everywhere.
 const (
 	codeInvalidCursor    = "invalid_cursor"
-	codeInvalidLimit     = "invalid_limit"
-	codeInvalidImageW    = "invalid_image_width"
-	codeMissingIdemKey   = "missing_idempotency_key"
 	codeValidationFailed = "validation_failed"
-	codeIdempotencyClash = "idempotency_conflict"
 	codeNotFound         = "not_found"
-	codeMethodNotAllowed = "method_not_allowed"
 	codeInternal         = "internal_error"
 )
 
@@ -66,7 +61,6 @@ func writeRawJSON(w http.ResponseWriter, status int, raw []byte) {
 // writeError sends one failure response for the request. The trace
 // identifier travels with the request context for log correlation.
 func writeError(w http.ResponseWriter, r *http.Request, err *apiError) {
-	_ = traceIDFrom(r.Context())
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(err.Status)
 	fmt.Fprintln(w, err.Message)

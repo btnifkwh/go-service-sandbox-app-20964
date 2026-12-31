@@ -7,10 +7,7 @@ import (
 	"sync"
 )
 
-// bookmarkFingerprint hashes the semantic content of a bookmark
-// write. Two writes with the same key and the same fingerprint are
-// the same logical operation; the same key with a different
-// fingerprint is a client error.
+// bookmarkFingerprint hashes the content of a bookmark write.
 func bookmarkFingerprint(entryID, userRef, note string) string {
 	sum := sha256.Sum256([]byte(strings.Join(
 		[]string{entryID, userRef, note}, "\x00")))
@@ -23,10 +20,7 @@ type ledgerRecord struct {
 	Bookmark    Bookmark
 }
 
-// idempotencyLedger remembers bookmark writes by client supplied
-// key for the life of the process. The Postgres backend mirrors the
-// same records into its idempotency_keys table, and Redis keeps an
-// operator visible copy when configured.
+// idempotencyLedger remembers bookmark writes by client key.
 type idempotencyLedger struct {
 	mu      sync.Mutex
 	records map[string]ledgerRecord
@@ -34,14 +28,6 @@ type idempotencyLedger struct {
 
 func newIdempotencyLedger() *idempotencyLedger {
 	return &idempotencyLedger{records: map[string]ledgerRecord{}}
-}
-
-// lookup returns the remembered record for a key, if any.
-func (l *idempotencyLedger) lookup(key string) (ledgerRecord, bool) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	record, ok := l.records[key]
-	return record, ok
 }
 
 // record stores the outcome of a bookmark write under its key.

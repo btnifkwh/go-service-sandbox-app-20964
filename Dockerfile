@@ -24,9 +24,11 @@ RUN mkdir -p /out && cd workspace && \
 
 # Runtime stage serves the workspace service against the real
 # Postgres and Redis containers when DATABASE_URL and REDIS_URL are
-# set, and against the seeded in memory catalog when they are not.
-# It carries the workspace source plus the module cache so the same
-# image can rebuild the service in a clean room.
+# set. It carries the Go toolchain and module cache; compose mounts
+# the current workspace read only into the api service, whose entry
+# command copies it to a scratch build directory and compiles the
+# latest staged source before serving, so patch state always takes
+# effect in the live api.
 FROM golang:1.23.4-alpine3.21 AS runtime
 ENV CGO_ENABLED=0 GOFLAGS=-mod=mod GOPROXY=off GOTOOLCHAIN=local \
     GOCACHE=/tmp/gocache GOPATH=/tmp/gopath GOMODCACHE=/opt/gomodcache \

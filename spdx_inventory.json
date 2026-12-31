@@ -54,7 +54,7 @@
     {
       "name": "redis cache image",
       "SPDXID": "SPDXRef-Package-redis-cache-image",
-      "versionInfo": "redis:7.2-alpine",
+      "versionInfo": "redis:7.2.4-alpine",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "BSD-3-Clause",

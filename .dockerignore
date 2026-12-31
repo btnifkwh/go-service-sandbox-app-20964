@@ -3,3 +3,10 @@ contract_report.json
 __pycache__
 *.pyc
 .ruff_cache
+verifier/
+solution/
+audit/
+checkpoints/
+milestones/
+tests/
+verification/

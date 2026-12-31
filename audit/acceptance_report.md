@@ -3,13 +3,15 @@
 Version 3.0.0, executed locally through `sh audit/verify_all.sh`
 (POSIX sh wrapper, Python 3 pipeline, Go 1.23 toolchain; container
 stages pin golang:1.23.4-alpine3.21, postgres:16.4-alpine and
-redis:7.2-alpine). The pipeline builds the verifier once, then
+redis:7.2.4-alpine). The pipeline builds the verifier once, then
 exercises each variant in a scratch directory over HTTP on an
 ephemeral loopback port. The logs named below are the real output
-of that run. Under `docker compose run --rm verify` the same
-pipeline additionally probes the api service and reruns the
-reference and alternative repairs against the live Postgres and
-Redis containers on the internal compose network.
+of that run. Under `docker compose run --rm verify` the verify
+service instead runs `go test -count=1 -v .` in the verifier
+module directly against the mounted workspace, with live probes
+against the api service (which compiles the mounted workspace at
+startup) and the real Postgres and Redis containers on the
+internal compose network.
 
 ## Results by variant
 
@@ -26,7 +28,7 @@ Redis containers on the internal compose network.
 The deterministic reference report is `audit/contract_report.json`,
 sha256 c7026d9de4f44064074ff7b9706321645ea8ba601269cb08038b0780714b57ff
 on both runs. Patch similarity between the reference and
-alternative repairs measures 0.4132 by SequenceMatcher, under the
+alternative repairs measures 0.3870 by SequenceMatcher, under the
 0.45 bound. Measured p95 latency over 120 mixed client list
 requests was under 1 ms for every variant, against a 150 ms budget;
 the exact measured values are in each variant log.
@@ -72,6 +74,8 @@ The Dockerfile dependency stage downloads the locked modules into a
 cache that build, runtime and verify stages reuse with the proxy
 disabled. Build and runtime images carry only the workspace tree;
 the verify image adds Python and receives the package as a compose
-volume mount. The api and solve services run the workspace service
-against the real database and cache; the verify service depends on
-all three and checks them cross container before reporting.
+volume mount. The api service mounts the staged workspace read
+only and compiles it at startup, so it always serves the current
+patch state against the real database and cache; the verify
+service depends on all three and runs the Go test suite plus live
+readiness, cache hit and persistence probes cross container.

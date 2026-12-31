@@ -33,21 +33,30 @@ OK compose service present: api
 OK compose service present: solve
 OK compose service present: verify
 OK compose pins postgres:16.4-alpine
-OK compose pins redis:7.2-alpine
+OK compose pins redis:7.2.4-alpine
 OK compose verify runs the live infrastructure check
 OK compose verify runs go test on the staged workspace
 OK compose verify has no meta script verify_all
 OK compose verify has no meta script live_verify
 OK compose verify has no meta script compose_verify
 OK compose verify has no meta script run_matrix
+OK compose api mounts staged workspace read only
+OK compose api compiles the mounted workspace
+OK dockerignore excludes verifier/
+OK dockerignore excludes solution/
+OK dockerignore excludes audit/
+OK dockerignore excludes checkpoints/
+OK dockerignore excludes milestones/
+OK dockerignore excludes tests/
+OK dockerignore excludes verification/
 OK no .gitignore in the sealed package
 OK no fake trial script model_trial.py
-OK host evidence 5/5
+OK host evidence 1/5
 OK zero duplicate files
-OK text scan clean across 75 files
+OK text scan clean across 71 files
 OK starter modules 21 >= 12
-OK starter source bytes 69117 >= 53248
-OK duplicate line rate 0.1609 <= 0.20
+OK starter source bytes 67443 >= 53248
+OK duplicate line rate 0.1616 <= 0.20
 OK zero orphan modules
 OK zero spoiler comments
 compliance scan: PASS

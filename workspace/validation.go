@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-// maxPageSize bounds one list response regardless of what a client
-// asks for, protecting weak network readers from huge payloads.
-const maxPageSize = 50
-
 // listParams is the validated shape of one list request after
 // client defaults and query parameters are combined.
 type listParams struct {
